@@ -59,7 +59,13 @@ liga/            textos do masculino: o código fica no feminino e o build
 `matches.round` é a **posição na fila** (não existe mais rodada) e
 `sessions.rounds` é o **total de partidas do dia**.
 
-`hasSupabase` decide qual driver é usado. Escrita exige login; leitura é pública.
+`hasSupabase` decide qual driver é usado. Leitura é pública; **escrita (e o financeiro) só para
+quem administra** (script 44, 26/11/2026): o QuadraFácil usa o mesmo Supabase e as mesmas contas,
+com cadastro aberto, e antes qualquer conta logada mexia em tudo. Quem administra =
+`quadrafacil.administra_schema('public')` (master em `quadrafacil.super_admins` ou admin do clube
+em `quadrafacil.socios`). **Migração nova com política `to authenticated`: usar essa função, ou rodar
+o 44 de novo** (o laço dele troca toda política "true"). O app ainda trata qualquer login como
+organizadora (`canEdit`): conta que não é admin vê a tela de admin, mas o banco recusa a escrita.
 
 ## ⛔ Só o Play de Todas está no ar (dono, 08/11/2026)
 
