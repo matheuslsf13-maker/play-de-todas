@@ -291,7 +291,8 @@ masculino e o misto descrevem esse código parado.
   Despausar ao montar o play só vale **quando o play é criado** (`pausas[].play` guarda o
   id dele): desistir de montar ou **apagar o play** devolve a pausa sozinha (`pausaAberta`).
   Não confundir com **inativa** (o "Inativar" da aba Meninas, `players.active`): essa some
-  da hora de montar o play. Na aba Meninas, **tocar na linha abre uma folha**
+  da hora de montar o play. **"🗑 Remover atleta" recusa quem tem lançamento** (check-in, acerto ou item da mensalidade,
+  30/11): apagar deixava o dinheiro sem dona, "(atleta removida)" no dia; o aviso manda Juntar (repetida) ou Inativar. Na aba Meninas, **tocar na linha abre uma folha**
   (08/11/2026) com Editar perfil, foto, ⏸️ Pausar / ▶️ Despausar (quem já está pausada pelas faltas
   não tem Pausar), Inativar, Juntar e, num grupo à parte, Remover; o "confirmar pagamento" também
   fica na folha. A aba tem filtros, numa folha própria aberta pelo "⚙️ Filtros" (08/11/2026) (ativas, inativas, ⏸️ pausadas — na mão ou pelas faltas,
@@ -740,9 +741,11 @@ masculino e o misto descrevem esse código parado.
   tem crédito (saldo positivo dos plays antes do dia 6, `saldoDosPlaysAntesDe`) tem a dívida coberta — inteira se
   der, senão em parte — e o crédito cai do mesmo tanto. Calculado: na ficha é um abatimento "crédito usado na dívida
   (automático)" (`fichaDe` = `fichaBruta` + esse item) e no saldo um acerto negativo; o Excel segue o mesmo.
-- **Falta avisada também na troca de lugar** (script 36, `TrocarDeLugar` em `GestaoDaLista.tsx`): a mensalista que o
+- **Falta avisada também na troca de lugar** (script 36, `ConfirmarTroca` em `GestaoDaLista.tsx`): a mensalista que o
   "⇅ Trocar de lugar" tira das confirmadas recebe a mesma pergunta das 24h e a compensação (`useCompensarFalta`,
-  `EscolherCompensacao`); voltando às confirmadas, o aviso, a compensação e a substituta são desfeitos. A suplente que
+  `EscolherCompensacao`) e **sai da lista**, como no Tirar (Ingryd, 30/11: ficava como 1ª suplente e subia sozinha se alguém
+  saísse, com a compensação). Adicionada de volta (➕ Adicionar), o aviso, a compensação e a substituta são desfeitos
+  (`useDesfazerFalta`, o mesmo da troca de volta das antigas que ficaram de suplente). A suplente que
   entra (pela troca ou pelo tirar com aviso) fica com `lista_nomes.substitui` = a mensalista, e o 💰 da lista já lança
   o play dela como substituta. **Sem suplente na hora** (dono, 08/11): o 💰 de quem está nas confirmadas pergunta
   "🔁 Entrou no lugar de X?" para a mensalista que saiu com aviso e ficou sem ninguém (`semSubstituta` em

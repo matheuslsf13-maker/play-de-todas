@@ -226,6 +226,19 @@ function useCompensarFaltaNaLista(lc: ListaCompleta) {
   }
 }
 
+/** A mensalista volta a jogar nesta lista: a compensacao da falta e a marca de substituta saem (lista e 💰 ja lancado). */
+function useDesfazerFalta(lc: ListaCompleta) {
+  const { data, repo, deleteItemDaMensalidade, saveCheckin } = useStore()
+  return async (playerId: string) => {
+    const falta = `falta:${lc.lista.id}:${playerId}`
+    if (data.mensalidadeItens.some((i) => i.id === falta)) deleteItemDaMensalidade(falta)
+    for (const x of lc.nomes.filter((x) => x.substitui === playerId)) await repo.mexerNoNome(x.id, { substitui: null }).catch(() => {})
+    // o 💰 da substituta ja lancado deixa de ser "no lugar dela" (a metade para o caixa de eventos sai)
+    const dias = new Set(data.checkinDias.filter((d) => d.date === dataDoPlay(lc.lista)).map((d) => d.id))
+    for (const c of data.checkins.filter((c) => dias.has(c.dia_id) && c.substitui === playerId)) saveCheckin({ ...c, substitui: null })
+  }
+}
+
 /** Tocar num nome (organizadora): vincular, trocar de lugar, garantir a vaga, tirar. */
 export function OpcoesDoNome({
   n,
@@ -461,9 +474,10 @@ export function ConfirmarTroca({
   onToast: (m: string) => void
   onClose: () => void
 }) {
-  const { data, repo, nameOf, deleteItemDaMensalidade, saveCheckin } = useStore()
+  const { data, repo, nameOf } = useStore()
   const { ocupada, escrever } = useEscrita(recarregar, onToast)
   const compensarFalta = useCompensarFaltaNaLista(lc)
+  const desfazerFalta = useDesfazerFalta(lc)
   const [passo, setPasso] = useState<'confirmar' | 'avisou' | 'compensar'>('confirmar')
   const nome = (n: NomeNaLista) => (n.player_id ? nameOf(n.player_id) : n.nome)
   const pa = posicaoDe(lc.nomes, a.id)
@@ -481,17 +495,13 @@ export function ConfirmarTroca({
     const ok = await escrever(async () => {
       await repo.trocarNaLista(a.id, b.id)
       if (sai) {
-        await repo.mexerNoNome(sai.id, { avisou_24h: avisou })
+        // ela nao vem: sai da lista, como no Tirar (Ingryd, 30/11: ficava como 1a suplente e subia sozinha se alguem saisse)
+        await repo.mexerNoNome(sai.id, { avisou_24h: avisou, saiu_em: new Date().toISOString(), saiu_por: 'organizadora' })
         if (avisou && entra) await repo.mexerNoNome(entra.id, { substitui: sai.player_id }).catch(() => {}) // sem o script 36: so nao liga
       }
       if (volta?.player_id) {
         await repo.mexerNoNome(volta.id, { avisou_24h: null })
-        const falta = `falta:${lc.lista.id}:${volta.player_id}`
-        if (data.mensalidadeItens.some((i) => i.id === falta)) deleteItemDaMensalidade(falta)
-        for (const x of lc.nomes.filter((x) => x.substitui === volta.player_id)) await repo.mexerNoNome(x.id, { substitui: null }).catch(() => {})
-        // o 💰 da substituta ja lancado deixa de ser "no lugar dela" (a metade para o caixa de eventos sai)
-        const dias = new Set(data.checkinDias.filter((d) => d.date === quando).map((d) => d.id))
-        for (const c of data.checkins.filter((c) => dias.has(c.dia_id) && c.substitui === volta.player_id)) saveCheckin({ ...c, substitui: null })
+        await desfazerFalta(volta.player_id)
       }
     }, 'Trocadas ⇅')
     if (ok) onClose()
@@ -533,8 +543,14 @@ export function ConfirmarTroca({
     <Modal title="Trocar de lugar" onClose={onClose}>
       <div className="stack lista-pagina">
         <p style={{ margin: 0 }}>
-          A decisão é sua: <strong>{nome(a)}</strong> vai para a posição {pb} e <strong>{nome(b)}</strong> para a {pa}.
-          {sai && <> <strong>{nome(sai)}</strong> é mensalista e sai das confirmadas: vem a pergunta das 24h.</>}
+          {sai && entra ? (
+            <>
+              <strong>{nome(entra)}</strong> fica com a posição {sai.id === a.id ? pa : pb} e <strong>{nome(sai)}</strong>, mensalista, sai da lista (não fica
+              de suplente). Antes vem a pergunta das 24h.
+            </>
+          ) : (
+            <>A decisão é sua: <strong>{nome(a)}</strong> vai para a posição {pb} e <strong>{nome(b)}</strong> para a {pa}.</>
+          )}
           {volta && <> <strong>{nome(volta)}</strong> volta para as confirmadas: o aviso e a compensação dela são desfeitos.</>}
         </p>
         <button className="btn purple block" disabled={ocupada} onClick={() => (sai ? setPasso('avisou') : void trocar(null))}>
@@ -587,15 +603,21 @@ export function AdicionarNaLista({
 }) {
   const { repo, data } = useStore()
   const { escrever } = useEscrita(recarregar, onToast)
+  const desfazerFalta = useDesfazerFalta(lc)
   const ocupadas = new Set(ativosEmOrdem(lc.nomes).flatMap((x) => (x.player_id ? [x.player_id] : [])))
   async function incluir(nome: string, player_id: string | null) {
     // mensalista que ficou em dia DEPOIS de a lista ser criada entra garantida, na vez das mensalistas (nao no fim como suplente)
     const p = player_id ? data.players.find((x) => x.id === player_id) : undefined
     const emDia = !!p && categoriaDe(p) === 'mensalista' && emDiaNaData(data, p, dataDoPlay(lc.lista))
+    // voltou depois de sair (Tirar ou Trocar de lugar): a compensacao da falta e a substituta sao desfeitas
+    const voltou = !!player_id && lc.nomes.some((x) => x.player_id === player_id && x.saiu_em)
     const ok = await escrever(
-      () => repo.incluirNaLista([emDia
-        ? { lista_id: lc.lista.id, nome, player_id, origem: 'mensalista', garantida: true, ordem: ordemParaGarantir(lc.nomes) }
-        : { lista_id: lc.lista.id, nome, player_id, origem: 'organizadora', garantida: false, ordem: null }]),
+      async () => {
+        await repo.incluirNaLista([emDia
+          ? { lista_id: lc.lista.id, nome, player_id, origem: 'mensalista', garantida: true, ordem: ordemParaGarantir(lc.nomes) }
+          : { lista_id: lc.lista.id, nome, player_id, origem: 'organizadora', garantida: false, ordem: null }])
+        if (voltou && player_id) await desfazerFalta(player_id)
+      },
       emDia ? 'Mensalista em dia: entrou com a vaga garantida' : 'Adicionada no fim da lista',
     )
     if (ok) onClose()

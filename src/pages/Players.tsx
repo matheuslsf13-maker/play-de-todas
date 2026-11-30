@@ -340,6 +340,12 @@ export default function Players({ onToast }: { onToast: (m: string) => void }) {
               <div className="folha-acoes perigo">
                 <button
                   onClick={() => {
+                    // apagar quem tem dinheiro ou check-in lancado deixava o lancamento sem dona: "(atleta removida)" no dia (Ingryd, 30/11)
+                    const temFinanceiro = [data.checkins, data.checkinAcertos, data.mensalidadeItens].some((l) => l.some((x) => x.player_id === p.id))
+                    if (temFinanceiro) {
+                      alert(`${p.name} tem lançamentos no Financeiro (pagamentos, check-ins ou mensalidade). Remover deixaria esse dinheiro sem dona.\n\nSe é cadastro repetido, use "🔗 Juntar com outra atleta": tudo passa para o cadastro certo. Se ela parou de jogar, use "🚫 Inativar".`)
+                      return
+                    }
                     if (confirm(`Remover ${p.name}? O histórico de partidas dela continua salvo.`)) {
                       void deletePlayer(p.id)
                       fechar()
