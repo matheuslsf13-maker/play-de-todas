@@ -492,6 +492,8 @@ export type CheckinPagamento = {
   valor_devido: number | null
   pagamento_confirmado: boolean
   observacao: string | null
+  /** Quando o "pagamento confirmado" foi marcado (script 45). Ordena quem preenche a vaga de mensalista. */
+  confirmado_em?: string | null
 }
 
 export type CategoriaDeCaixa = 'extra' | 'aluguel' | 'brinde' | 'confraternizacao' | 'outra'
@@ -603,6 +605,12 @@ export type Ajuste = { id: string; valor: unknown; updated_at: string }
 /** Um sorteio feito (script 43): a lista (`play:<id>`, `mes:AAAA-MM`, `historico`), quem ganhou e quando. */
 export type Sorteado = { id: string; chave: string; player_id: string | null; nome: string; em: string }
 
+/**
+ * VAGA DE MENSALISTA (script 45): a mensalista saiu e "alguem vai jogar no lugar dela".
+ * id = `vaga:<data do play>:<player_id dela>`. Quem preenche e calculado (`vagasDoPlay` em checkins.ts).
+ */
+export type VagaDeMensalista = { id: string; date: string; player_id: string; created_at: string }
+
 export type AppData = {
   players: Player[]
   sessions: PlaySession[]
@@ -621,12 +629,13 @@ export type AppData = {
   ajustes: Ajuste[]
   checkinPlanos: Plano[]
   sorteios: Sorteado[]
+  vagas: VagaDeMensalista[]
 }
 
 export const emptyData = (): AppData => ({
   players: [], sessions: [], matches: [], choices: [], closures: [],
   checkinLocais: [], checkinContas: [], checkinDias: [], checkins: [], checkinPagamentos: [], caixa: [],
-  checkinAcertos: [], checkinPlanos: [], mensalidades: [], mensalidadeItens: [], ajustes: [], sorteios: [],
+  checkinAcertos: [], checkinPlanos: [], mensalidades: [], mensalidadeItens: [], ajustes: [], sorteios: [], vagas: [],
 })
 
 export function uid(): string {

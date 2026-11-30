@@ -1,5 +1,5 @@
 import { isPlayed } from './scoring'
-import type { AppData, CheckinDia, Match, PlaySession } from './types'
+import type { AppData, CheckinDia, Match, PlaySession, VagaDeMensalista } from './types'
 
 /**
  * ADIAR O PLAY (dono, 12/11/2026): choveu e o play de 09/11 nao aconteceu; antes era apagar e montar de novo.
@@ -17,12 +17,16 @@ export function adiarPlay(
   data: AppData,
   s: PlaySession,
   novaData: string,
-): { erro: string } | { sessao: PlaySession; dias: CheckinDia[] } {
+): { erro: string } | { sessao: PlaySession; dias: CheckinDia[]; vagas: { sai: string; entra: VagaDeMensalista }[] } {
   if (!podeAdiar(s, data.matches)) return { erro: 'Só dá para adiar antes da primeira partida começar.' }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(novaData) || Number.isNaN(Date.parse(novaData))) return { erro: 'Escolha a data nova.' }
   if (novaData <= s.date) return { erro: 'A data nova precisa ser depois do dia do play.' }
   return {
     sessao: { ...s, date: novaData },
     dias: data.checkinDias.filter((d) => d.session_id === s.id).map((d) => ({ ...d, date: novaData })),
+    // as vagas de mensalista (script 45) vao junto: o id leva a data
+    vagas: data.vagas
+      .filter((v) => v.date === s.date)
+      .map((v) => ({ sai: v.id, entra: { ...v, id: `vaga:${novaData}:${v.player_id}`, date: novaData } })),
   }
 }

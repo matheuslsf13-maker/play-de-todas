@@ -13,6 +13,7 @@ import type {
   Mensalidade,
   Ajuste,
   Sorteado,
+  VagaDeMensalista,
   ItemDaMensalidade,
   Plano,
   AppData,
@@ -78,6 +79,8 @@ type Ctx = {
   saveAjuste: (ajuste: Ajuste) => void
   saveSorteado: (s: Sorteado) => void
   deleteSorteados: (chave: string) => void
+  saveVaga: (v: VagaDeMensalista) => void
+  deleteVaga: (id: string) => void
   saveItemDaMensalidade: (item: ItemDaMensalidade) => void
   deleteItemDaMensalidade: (id: string) => void
   saveAcerto: (acerto: Acerto) => void
@@ -181,6 +184,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       if ((op.type === 'saveSorteado' || op.type === 'deleteSorteados') && (LIGA.id !== 'feminino' || (repo.kind === 'supabase' && avisosDoBanco.tabelas.has('sorteios')))) {
         throw new Error('O histórico do sorteio precisa do script 43 no banco.')
+      }
+      if ((op.type === 'saveVaga' || op.type === 'deleteVaga') && (LIGA.id !== 'feminino' || (repo.kind === 'supabase' && avisosDoBanco.tabelas.has('vagas_de_mensalista')))) {
+        throw new Error('A vaga de mensalista precisa do script 45 no banco.')
       }
       if (op.type === 'saveCaixa' && op.lancamento.transferencia && repo.kind === 'supabase' && avisosDoBanco.colunas.has('caixa.transferencia')) {
         throw new Error('Transferir para a caixinha precisa do script 38 no banco.')
@@ -310,7 +316,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       deleteCheckinDia: (diaId) => push({ id: uid(), type: 'deleteCheckinDia', diaId }),
       saveCheckin: (checkin) => push({ id: uid(), type: 'saveCheckin', checkin }),
       deleteCheckin: (checkinId) => push({ id: uid(), type: 'deleteCheckin', checkinId }),
-      saveCheckinPagamento: (pagamento) => push({ id: uid(), type: 'saveCheckinPagamento', pagamento }),
+      // a hora em que o pagamento foi confirmado ordena quem preenche a vaga de mensalista (script 45)
+      saveCheckinPagamento: (pagamento) => {
+        const antes = data.checkinPagamentos.find((p) => p.checkin_id === pagamento.checkin_id)
+        const confirmado_em = !pagamento.pagamento_confirmado ? null
+          : (antes?.pagamento_confirmado ? antes.confirmado_em : null) ?? pagamento.confirmado_em ?? new Date().toISOString()
+        push({ id: uid(), type: 'saveCheckinPagamento', pagamento: { ...pagamento, confirmado_em } })
+      },
       deleteCheckinPagamento: (checkinId) => push({ id: uid(), type: 'deleteCheckinPagamento', checkinId }),
       saveCaixa: (lancamento) => push({ id: uid(), type: 'saveCaixa', lancamento }),
       deleteCaixa: (lancamentoId) => push({ id: uid(), type: 'deleteCaixa', lancamentoId }),
@@ -318,6 +330,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       saveAjuste: (ajuste) => push({ id: uid(), type: 'saveAjuste', ajuste }),
       saveSorteado: (sorteado) => push({ id: uid(), type: 'saveSorteado', sorteado }),
       deleteSorteados: (chave) => push({ id: uid(), type: 'deleteSorteados', chave }),
+      saveVaga: (vaga) => push({ id: uid(), type: 'saveVaga', vaga }),
+      deleteVaga: (vagaId) => push({ id: uid(), type: 'deleteVaga', vagaId }),
       saveItemDaMensalidade: (item) => push({ id: uid(), type: 'saveItemDaMensalidade', item }),
       deleteItemDaMensalidade: (itemId) => push({ id: uid(), type: 'deleteItemDaMensalidade', itemId }),
       saveAcerto: (acerto) => push({ id: uid(), type: 'saveAcerto', acerto }),
@@ -436,6 +450,10 @@ async function runOp(repo: Repo, op: WriteOp): Promise<void> {
       return repo.saveSorteado(op.sorteado)
     case 'deleteSorteados':
       return repo.deleteSorteados(op.chave)
+    case 'saveVaga':
+      return repo.saveVaga(op.vaga)
+    case 'deleteVaga':
+      return repo.deleteVaga(op.vagaId)
     case 'saveItemDaMensalidade':
       return repo.saveItemDaMensalidade(op.item)
     case 'deleteItemDaMensalidade':

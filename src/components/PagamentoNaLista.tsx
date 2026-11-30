@@ -11,6 +11,7 @@ import { avisosDoBanco } from '../data/supabaseRepo'
 import { monthLabel, monthOf, plural } from '../lib/types'
 import { checkinsDaFicha, comecaNoMesSeguinte, dividaDaMensalidade, fichaDe, proximoMes } from '../lib/fichaDaMensalidade'
 import { dividir, type Lista, type NomeNaLista } from '../lib/listaDePresenca'
+import { useVagaDeMensalista } from './VagaDeMensalista'
 import type { Acerto, CheckinDia, CheckinModo, ItemDaMensalidade } from '../lib/types'
 
 /**
@@ -41,7 +42,7 @@ const textoValor = (n: number) => n.toFixed(2).replace('.', ',')
  * 💰 da avulsa na lista (só a organização). Grava pelas mesmas ações da aba
  * Check-ins (fila otimista): dia (se for novo), lançamento e pagamento.
  */
-export default function PagamentoNaLista({ lista, nome, onVincular, semSubstituta = [] }: {
+export default function PagamentoNaLista({ lista, nome, onVincular, semSubstituta: semSubstitutaAntiga = [] }: {
   lista: Lista
   nome: NomeNaLista
   onVincular: () => void
@@ -50,6 +51,8 @@ export default function PagamentoNaLista({ lista, nome, onVincular, semSubstitut
 }) {
   const { data, repo, canEdit, nameOf, savePlayer, saveCheckinDia, saveCheckin, saveCheckinPagamento, deleteCheckin, deleteCheckinPagamento, saveAcerto, deleteAcerto, deleteItemDaMensalidade } = useStore()
   const gravarNaFicha = useGravarNaFicha()
+  // com o script 45 ninguem e marcada no lugar de ninguem: quem paga preenche a vaga sozinha
+  const semSubstituta = useVagaDeMensalista().tem ? [] : semSubstitutaAntiga
   const [edicao, setEdicao] = useState<Edicao | null>(null)
   const [erro, setErro] = useState('')
   /** "Entrou no lugar de": a mensalista escolhida no 💰 (quem entrou depois da saida dela). */

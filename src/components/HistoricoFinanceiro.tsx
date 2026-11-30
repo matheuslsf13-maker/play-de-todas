@@ -1,6 +1,6 @@
 import { Modal } from './ui'
 import { useStore } from '../lib/store'
-import { contasDaAtleta, extratoDaAtleta, formatarReais, nomeDoTitular, rotuloDoDia } from '../lib/checkins'
+import { contasDaAtleta, extratoDaAtleta, formatarReais, nomeDoTitular, rotuloDoDia, vagasDoPlay } from '../lib/checkins'
 import {
   checkinsDaFicha,
   dividaDaMensalidade,
@@ -74,12 +74,15 @@ export function HistoricoFinanceiro({ playerId, onClose }: { playerId: string; o
     })
   }
   // o credito usado na divida (automatico) sai uma vez so: pelo saldo (o acerto negativo do extrato)
+  const vagas = new Map(vagasDoPlay(data).filter((v) => v.checkin?.player_id === playerId).map((v) => [v.checkin!.id, v]))
   for (const mv of extratoDaAtleta(data, playerId)) {
     if (mv.tipo === 'acerto') {
       const naDivida = mv.acerto.id.startsWith('credito-na-divida:')
       linhas.push({ date: mv.date, ordem: mv.acerto.created_at, icone: naDivida ? '🔄' : mv.acerto.valor >= 0 ? '💰' : '↘️', texto: mv.acerto.descricao || 'acerto', valor: mv.acerto.valor, saldo: mv.saldoDepois })
     } else {
-      const extra = [mv.creditoUsado > 0 ? `usou ${formatarReais(mv.creditoUsado)} do crédito` : '', mv.falta > 0 ? `faltou ${formatarReais(mv.falta)}` : '', mv.sobra > 0 ? `${formatarReais(mv.sobra)} viraram crédito` : '']
+      const vaga = vagas.get(mv.checkin.id)
+      const extra = [mv.creditoUsado > 0 ? `usou ${formatarReais(mv.creditoUsado)} do crédito` : '', mv.falta > 0 ? `faltou ${formatarReais(mv.falta)}` : '', mv.sobra > 0 ? `${formatarReais(mv.sobra)} viraram crédito` : '',
+        vaga ? `na vaga de ${nameOf(vaga.vaga.player_id)}: metade (${formatarReais(vaga.valor)}) foi para a caixinha` : '']
         .filter(Boolean).join(' · ')
       linhas.push({
         date: mv.date, ordem: mv.checkin.created_at, icone: '🎾',

@@ -32,6 +32,7 @@ import {
   statusDoCheckin,
   valorDevido,
   type Relatorio,
+  vagasDoPlay,
 } from './checkins'
 import { categoriaDe, CATEGORIAS } from './mensalidade'
 import { filaDeEspera, limiteDeMensalistas, mensalistasAtivas, geridaNaAbaMensalistas } from './vagasDeMensalista'
@@ -221,6 +222,7 @@ export function planilhasCompletas(data: AppData, nameOf: (id: string) => string
     const m = e.find((x) => x.tipo === 'lancamento' && x.checkin.id === c.id)
     return m?.tipo === 'lancamento' ? m : null
   }
+  const vagaDe = new Map(vagasDoPlay(data).filter((v) => v.checkin).map((v) => [v.checkin!.id, v.vaga.player_id]))
   const lancamentos = data.checkins
     .filter((c) => porDia.has(c.dia_id))
     .sort((a, b) => {
@@ -253,7 +255,7 @@ export function planilhasCompletas(data: AppData, nameOf: (id: string) => string
       { reais: movimentoDe(c)?.sobra ?? Math.max(0, saldoDoCheckin(c, dia, pag)) },
       SIM_NAO(Boolean(pag?.pagamento_confirmado)),
       statusDoCheckin(c, pag, true) === 'regularizado' ? 'Regularizado' : 'Verificar',
-      c.substitui ? nome(c.substitui) : '',
+      c.substitui ? nome(c.substitui) : vagaDe.has(c.id) ? `${nome(vagaDe.get(c.id)!)} (vaga)` : '',
       c.credito_checkin ? 'Sim (não veio, fez o check-in)' : c.credito_de ? 'Usou o de crédito' : '',
       pag?.observacao ?? '',
     ])
