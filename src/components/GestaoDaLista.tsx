@@ -25,6 +25,7 @@ import { emDiaNaData } from '../lib/fichaDaMensalidade'
 import { esquecerCopiaDaApagada, guardarCopiaDaApagada } from '../lib/useLista'
 import { plural, type Player } from '../lib/types'
 import { EscolherCompensacao, useCompensarFalta } from './FichaDaMensalidade'
+import { PerguntaDaVaga, useVagaDeMensalista } from './VagaDeMensalista'
 import { avisoDoFinanceiro, lancadosPelaLista, type Desfazer } from '../lib/pagamentoNaLista'
 
 /*
@@ -229,9 +230,11 @@ function useCompensarFaltaNaLista(lc: ListaCompleta) {
 /** A mensalista volta a jogar nesta lista: a compensacao da falta e a marca de substituta saem (lista e 💰 ja lancado). */
 function useDesfazerFalta(lc: ListaCompleta) {
   const { data, repo, deleteItemDaMensalidade, saveCheckin } = useStore()
+  const { marcar } = useVagaDeMensalista()
   return async (playerId: string) => {
     const falta = `falta:${lc.lista.id}:${playerId}`
     if (data.mensalidadeItens.some((i) => i.id === falta)) deleteItemDaMensalidade(falta)
+    marcar(dataDoPlay(lc.lista), playerId, false)
     for (const x of lc.nomes.filter((x) => x.substitui === playerId)) await repo.mexerNoNome(x.id, { substitui: null }).catch(() => {})
     // o 💰 da substituta ja lancado deixa de ser "no lugar dela" (a metade para o caixa de eventos sai)
     const dias = new Set(data.checkinDias.filter((d) => d.date === dataDoPlay(lc.lista)).map((d) => d.id))
@@ -258,8 +261,11 @@ export function OpcoesDoNome({
   const { data, repo, nameOf, playerById } = useStore()
   const { ocupada, escrever } = useEscrita(recarregar, onToast)
   const { vincular, avisoDeDuplicada } = useVincular(lc, recarregar, onToast)
-  const [tela, setTela] = useState<'menu' | 'outra' | 'nova' | 'tirar' | 'compensar'>('menu')
+  const [tela, setTela] = useState<'menu' | 'outra' | 'nova' | 'tirar' | 'compensar' | 'vaga'>('menu')
   const compensarFalta = useCompensarFaltaNaLista(lc)
+  const vagaDeMensalista = useVagaDeMensalista()
+  // as respostas de antes da pergunta da vaga (avisou e a compensacao), gravadas so no fim
+  const [respostas, setRespostas] = useState<{ avisou: boolean; tipo: 'credito' | 'checkin' | null }>({ avisou: false, tipo: null })
   const player = n.player_id ? playerById(n.player_id) : undefined
   const ativas = data.players.filter((p) => p.active)
   const sugestoes = n.player_id ? [] : sugestaoDeVinculo(n.nome, ativas).slice(0, 3)
@@ -271,16 +277,26 @@ export function OpcoesDoNome({
     if (await vincular(n, p)) onClose()
   }
 
-  async function tirar(avisou: boolean | null) {
-    // a confirmada que sai com aviso: a 1a suplente sobe e fica marcada como substituta dela
+  async function tirar(avisou: boolean | null, vaga?: boolean) {
+    // regra antiga (sem o script 45): a confirmada que sai com aviso deixa a 1a suplente marcada como substituta dela
     const ordem = ativosEmOrdem(lc.nomes)
-    const entra = avisou && n.player_id && posicao <= lc.lista.vagas ? ordem[lc.lista.vagas] : undefined
+    const entra = !vagaDeMensalista.tem && avisou && n.player_id && posicao <= lc.lista.vagas ? ordem[lc.lista.vagas] : undefined
     const ok = await escrever(async () => {
       await repo.mexerNoNome(n.id, { saiu_em: new Date().toISOString(), saiu_por: 'organizadora', avisou_24h: avisou })
       if (entra) await repo.mexerNoNome(entra.id, { substitui: n.player_id }).catch(() => {}) // sem o script 36: so nao liga
     }, `${player ? nameOf(player.id) : n.nome} saiu da lista`)
+    if (ok && vaga !== undefined && n.player_id) vagaDeMensalista.marcar(dataDoPlay(lc.lista), n.player_id, vaga)
     if (ok) onClose()
     return ok
+  }
+
+  // depois das 24h (e da compensacao), com o script 45: "alguem vai jogar no lugar dela?"; sem ele, tira direto
+  function depoisDasRespostas(avisou: boolean, tipo: 'credito' | 'checkin' | null) {
+    if (vagaDeMensalista.tem && player) {
+      setRespostas({ avisou, tipo })
+      setTela('vaga')
+    } else if (avisou && player) void compensarFalta(player.id, tipo, () => tirar(true)).catch((e) => onToast(mensagemDeErro(e)))
+    else void tirar(avisou)
   }
 
   if (avisoDeDuplicada) return avisoDeDuplicada
@@ -317,17 +333,27 @@ export function OpcoesDoNome({
   }
   if (tela === 'compensar' && player) {
     // FALTA AVISADA (dono, 07/11): R$ 25 de credito na proxima mensalidade ou um check-in a menos na deste ciclo
-    const compensar = async (tipo: 'credito' | 'checkin' | null) => {
+    return (
+      <Modal title={`${nameOf(player.id)} avisou com 24h`} onClose={() => setTela('tirar')}>
+        <div className="stack lista-pagina">
+          <EscolherCompensacao playerId={player.id} dataDoPlay={dataDoPlay(lc.lista)} ocupada={ocupada} onEscolher={(t) => depoisDasRespostas(true, t)} />
+        </div>
+      </Modal>
+    )
+  }
+  if (tela === 'vaga' && player) {
+    const responder = async (vaga: boolean) => {
       try {
-        await compensarFalta(player.id, tipo, () => tirar(true))
+        if (respostas.avisou) await compensarFalta(player.id, respostas.tipo, () => tirar(true, vaga))
+        else await tirar(false, vaga)
       } catch (e) {
         onToast(mensagemDeErro(e))
       }
     }
     return (
-      <Modal title={`${nameOf(player.id)} avisou com 24h`} onClose={() => setTela('tirar')}>
+      <Modal title={`Tirar ${nameOf(player.id)}`} onClose={() => setTela('tirar')}>
         <div className="stack lista-pagina">
-          <EscolherCompensacao playerId={player.id} dataDoPlay={dataDoPlay(lc.lista)} ocupada={ocupada} onEscolher={(t) => void compensar(t)} />
+          <PerguntaDaVaga nome={nameOf(player.id)} ocupada={ocupada} onResposta={(v) => void responder(v)} />
         </div>
       </Modal>
     )
@@ -351,11 +377,11 @@ export function OpcoesDoNome({
                 className="btn teal block"
                 disabled={ocupada}
                 // a compensacao so existe no Play de Todas, para quem tem cadastro (a ficha e da atleta)
-                onClick={() => (LIGA.id === 'feminino' && player ? setTela('compensar') : void tirar(true))}
+                onClick={() => (LIGA.id === 'feminino' && player ? setTela('compensar') : depoisDasRespostas(true, null))}
               >
                 Sim, avisou — tirar
               </button>
-              <button className="btn danger block" disabled={ocupada} onClick={() => void tirar(false)}>Não avisou — tirar</button>
+              <button className="btn danger block" disabled={ocupada} onClick={() => depoisDasRespostas(false, null)}>Não avisou — tirar</button>
             </>
           ) : (
             <>
@@ -478,7 +504,9 @@ export function ConfirmarTroca({
   const { ocupada, escrever } = useEscrita(recarregar, onToast)
   const compensarFalta = useCompensarFaltaNaLista(lc)
   const desfazerFalta = useDesfazerFalta(lc)
-  const [passo, setPasso] = useState<'confirmar' | 'avisou' | 'compensar'>('confirmar')
+  const vagaDeMensalista = useVagaDeMensalista()
+  const [passo, setPasso] = useState<'confirmar' | 'avisou' | 'compensar' | 'vaga'>('confirmar')
+  const [respostas, setRespostas] = useState<{ avisou: boolean; tipo: 'credito' | 'checkin' | null }>({ avisou: false, tipo: null })
   const nome = (n: NomeNaLista) => (n.player_id ? nameOf(n.player_id) : n.nome)
   const pa = posicaoDe(lc.nomes, a.id)
   const pb = posicaoDe(lc.nomes, b.id)
@@ -491,21 +519,44 @@ export function ConfirmarTroca({
   // e a que volta para as confirmadas: desfaz o aviso, a compensacao e a substituta
   const volta = movidas.find(([n, de, para]) => de > vagas && para <= vagas && n.player_id && n.avisou_24h !== null)?.[0]
 
-  async function trocar(avisou: boolean | null) {
+  async function trocar(avisou: boolean | null, vaga?: boolean) {
     const ok = await escrever(async () => {
       await repo.trocarNaLista(a.id, b.id)
       if (sai) {
         // ela nao vem: sai da lista, como no Tirar (Ingryd, 30/11: ficava como 1a suplente e subia sozinha se alguem saisse)
         await repo.mexerNoNome(sai.id, { avisou_24h: avisou, saiu_em: new Date().toISOString(), saiu_por: 'organizadora' })
-        if (avisou && entra) await repo.mexerNoNome(entra.id, { substitui: sai.player_id }).catch(() => {}) // sem o script 36: so nao liga
+        // regra antiga (sem o script 45): quem sobe fica marcada como substituta
+        if (!vagaDeMensalista.tem && avisou && entra) await repo.mexerNoNome(entra.id, { substitui: sai.player_id }).catch(() => {})
       }
       if (volta?.player_id) {
         await repo.mexerNoNome(volta.id, { avisou_24h: null })
         await desfazerFalta(volta.player_id)
       }
     }, 'Trocadas ⇅')
+    if (ok && sai?.player_id && vaga !== undefined) vagaDeMensalista.marcar(quando, sai.player_id, vaga)
     if (ok) onClose()
     return ok
+  }
+
+  function depoisDasRespostas(avisou: boolean, tipo: 'credito' | 'checkin' | null) {
+    if (vagaDeMensalista.tem) {
+      setRespostas({ avisou, tipo })
+      setPasso('vaga')
+    } else if (avisou && sai?.player_id) compensarFalta(sai.player_id, tipo, () => trocar(true)).catch((e) => onToast(mensagemDeErro(e)))
+    else void trocar(avisou)
+  }
+
+  if (sai && sai.player_id && passo === 'vaga') {
+    const pid = sai.player_id
+    const responder = (vaga: boolean) =>
+      (respostas.avisou ? compensarFalta(pid, respostas.tipo, () => trocar(true, vaga)) : trocar(false, vaga)).catch((e) => onToast(mensagemDeErro(e)))
+    return (
+      <Modal title={`${nome(sai)} sai das confirmadas`} onClose={() => setPasso('avisou')}>
+        <div className="stack lista-pagina">
+          <PerguntaDaVaga nome={nome(sai)} ocupada={ocupada} onResposta={(v) => void responder(v)} />
+        </div>
+      </Modal>
+    )
   }
 
   if (sai && passo === 'avisou') {
@@ -514,7 +565,7 @@ export function ConfirmarTroca({
         <div className="stack lista-pagina">
           <p style={{ margin: 0 }}><strong>Ela avisou com 24h de antecedência?</strong></p>
           <button className="btn teal block" disabled={ocupada} onClick={() => setPasso('compensar')}>Sim, avisou — trocar</button>
-          <button className="btn danger block" disabled={ocupada} onClick={() => void trocar(false)}>Não avisou — trocar</button>
+          <button className="btn danger block" disabled={ocupada} onClick={() => depoisDasRespostas(false, null)}>Não avisou — trocar</button>
           <button className="btn ghost block" onClick={() => setPasso('confirmar')}>Voltar</button>
         </div>
       </Modal>
@@ -529,11 +580,9 @@ export function ConfirmarTroca({
             playerId={pid}
             dataDoPlay={quando}
             ocupada={ocupada}
-            onEscolher={(t) => {
-              compensarFalta(pid, t, () => trocar(true)).catch((e) => onToast(mensagemDeErro(e)))
-            }}
+            onEscolher={(t) => depoisDasRespostas(true, t)}
           />
-          {entra && <span className="hint">{nome(entra)} fica marcada como substituta dela (no 💰).</span>}
+          {entra && !vagaDeMensalista.tem && <span className="hint">{nome(entra)} fica marcada como substituta dela (no 💰).</span>}
         </div>
       </Modal>
     )
@@ -646,6 +695,7 @@ export function aplicarDesfazer(store: ReturnType<typeof useStore>, d: Desfazer)
   for (const id of d.dias) store.deleteCheckinDia(id)
   for (const id of d.itens ?? []) store.deleteItemDaMensalidade(id)
   for (const id of d.acertos ?? []) store.deleteAcerto(id)
+  for (const id of d.vagas ?? []) store.deleteVaga(id)
 }
 
 /**

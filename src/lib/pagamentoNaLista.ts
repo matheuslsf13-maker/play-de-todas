@@ -329,7 +329,7 @@ export function pagarDividas(
 
 /** O que sai da aba Financeiro e do cadastro ao apagar a lista ou o play (nada disso e gravado aqui). */
 /** `itens`: itens da ficha da mensalidade (a compensacao da falta avisada, `falta:...`) que saem junto. */
-export type Desfazer = { checkins: string[]; dias: string[]; players: Player[]; itens?: string[]; acertos?: string[] }
+export type Desfazer = { checkins: string[]; dias: string[]; players: Player[]; itens?: string[]; acertos?: string[]; vagas?: string[] }
 
 const somar = (a: Desfazer, b: Desfazer): Desfazer => ({
   checkins: [...new Set([...a.checkins, ...b.checkins])],
@@ -337,6 +337,7 @@ const somar = (a: Desfazer, b: Desfazer): Desfazer => ({
   players: [...a.players, ...b.players.filter((p) => !a.players.some((x) => x.id === p.id))],
   itens: [...new Set([...(a.itens ?? []), ...(b.itens ?? [])])],
   acertos: [...new Set([...(a.acertos ?? []), ...(b.acertos ?? [])])],
+  vagas: [...new Set([...(a.vagas ?? []), ...(b.vagas ?? [])])],
 })
 
 /** As dividas pagas no 💰 por estes lancamentos (check-ins e Pix da mensalidade, acertos) saem junto. */
@@ -364,6 +365,8 @@ export function lancadosPelaLista(data: AppData, lista: Lista, playerIds: string
     // a compensacao da falta avisada nesta lista (R$ 25 de credito ou um check-in a menos) some com ela
     itens: [...data.mensalidadeItens.filter((i) => i.id.startsWith(`falta:${lista.id}:`)).map((i) => i.id), ...dividasDosLancamentos(data, checkins.map((c) => c.id)).itens],
     acertos: dividasDosLancamentos(data, checkins.map((c) => c.id)).acertos,
+    // as vagas de mensalista abertas ao tirar alguem desta lista (script 45)
+    vagas: data.vagas.filter((v) => v.date === date && quem.has(v.player_id)).map((v) => v.id),
     checkins: checkins.map((c) => c.id),
     dias: dias
       // o 💰 cria sem titulo: dia com titulo foi feito (ou editado) na aba Financeiro e fica
@@ -409,7 +412,9 @@ export function desfazerDoPlay(data: AppData, s: PlaySession, lista?: { lista: L
   })
   const itens = data.mensalidadeItens.filter((i) => i.id.startsWith(`falta:play:${s.id}:`)).map((i) => i.id)
   const dividas = dividasDosLancamentos(data, doDia.map((c) => c.id))
-  const doPlay: Desfazer = { checkins: doDia.map((c) => c.id), dias: dias.map((d) => d.id), players, itens: [...itens, ...dividas.itens], acertos: dividas.acertos }
+  // as vagas de mensalista do dia (script 45) saem com o play, se ele e o unico da data
+  const vagas = data.sessions.some((x) => x.id !== s.id && x.date === s.date) ? [] : data.vagas.filter((v) => v.date === s.date).map((v) => v.id)
+  const doPlay: Desfazer = { checkins: doDia.map((c) => c.id), dias: dias.map((d) => d.id), players, itens: [...itens, ...dividas.itens], acertos: dividas.acertos, vagas }
   // o 💰 lancado num dia ainda sem play que nao foi ligado ao montar (havia dois dias soltos na data)
   return lista ? somar(doPlay, lancadosPelaLista(data, { ...lista.lista, session_id: null }, lista.playerIds)) : doPlay
 }

@@ -741,6 +741,19 @@ masculino e o misto descrevem esse código parado.
   tem crédito (saldo positivo dos plays antes do dia 6, `saldoDosPlaysAntesDe`) tem a dívida coberta — inteira se
   der, senão em parte — e o crédito cai do mesmo tanto. Calculado: na ficha é um abatimento "crédito usado na dívida
   (automático)" (`fichaDe` = `fichaBruta` + esse item) e no saldo um acerto negativo; o Excel segue o mesmo.
+- **🔁 Vaga de mensalista** (dono, 30/11; script 45, `vagas_de_mensalista` + `checkin_pagamentos.confirmado_em`, `vagasDoPlay` em
+  `checkins.ts`, `components/VagaDeMensalista.tsx`, `tests/vagaDeMensalista.test.ts`): tirar a mensalista (Tirar, ⇅ Trocar, Entra / sai)
+  pergunta as 24h (e a compensação) e depois **"Alguém vai jogar no lugar dela?"**. Sim = uma vaga naquele play (id
+  `vaga:<data>:<mensalista>`). Ninguém é marcada: as vagas (pela ordem em que abriram) vão para quem **pagou o play**, na ordem do
+  **pagamento confirmado** (`confirmado_em`, gravado pela store ao marcar; sem ele, a hora do lançamento): veio, devia algo e fechou o
+  play com Pix confirmado e/ou crédito (pago só em parte não entra; quem pagou dívida + play conta só o play). A parte em **dinheiro**
+  tem de cobrir a metade (`dinheiroNosPlays`: Pix no play + crédito vindo de dinheiro, o mais antigo primeiro; crédito de acerto sem
+  dinheiro, perdão ou presente, não conta). R$ 25 + check-in confirmado no Pix ocupa (o check-in pode estar a verificar); só crédito
+  ocupa no lançamento. Vaga sem pagante aparece na caixinha ("sem pagante", R$ 0). **Metade do valor cheio
+  do dia, fixa**, vai para a caixinha, só quando o dinheiro entra (pagar depois do play preenche na hora). Aparece na linha do dia, no
+  📜 Histórico ("na vaga de X: metade (R$ 25) foi para a caixinha"), no Excel ("X (vaga)") e na caixinha com "Tirar" (fecha a vaga).
+  Readicionar, apagar o play e adiar levam a vaga junto. A caixinha nunca fica negativa: o gasto que ela não cobre mais sai do caixa
+  geral (`saidasDosEventos`). **Sem o 45 vale a regra antiga** (`substitui`, abaixo); lançamento com `substitui` segue a antiga sempre.
 - **Falta avisada também na troca de lugar** (script 36, `ConfirmarTroca` em `GestaoDaLista.tsx`): a mensalista que o
   "⇅ Trocar de lugar" tira das confirmadas recebe a mesma pergunta das 24h e a compensação (`useCompensarFalta`,
   `EscolherCompensacao`) e **sai da lista**, como no Tirar (Ingryd, 30/11: ficava como 1ª suplente e subia sozinha se alguém

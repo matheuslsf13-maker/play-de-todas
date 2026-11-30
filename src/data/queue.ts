@@ -4,6 +4,7 @@ import type {
   Mensalidade,
   Ajuste,
   Sorteado,
+  VagaDeMensalista,
   ItemDaMensalidade,
   Plano,
   Checkin,
@@ -53,6 +54,8 @@ export type WriteOp =
   | { id: string; type: 'saveAjuste'; ajuste: Ajuste }
   | { id: string; type: 'saveSorteado'; sorteado: Sorteado }
   | { id: string; type: 'deleteSorteados'; chave: string }
+  | { id: string; type: 'saveVaga'; vaga: VagaDeMensalista }
+  | { id: string; type: 'deleteVaga'; vagaId: string }
   | { id: string; type: 'saveItemDaMensalidade'; item: ItemDaMensalidade }
   | { id: string; type: 'deleteItemDaMensalidade'; itemId: string }
   | { id: string; type: 'saveAcerto'; acerto: Acerto }

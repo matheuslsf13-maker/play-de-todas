@@ -66,6 +66,7 @@ function read(): AppData {
       mensalidadeItens: parsed.mensalidadeItens ?? [],
       ajustes: parsed.ajustes ?? [],
       sorteios: parsed.sorteios ?? [],
+      vagas: parsed.vagas ?? [],
       checkinAcertos: parsed.checkinAcertos ?? [],
       // os planos de hoje entram quando a chave nunca os teve (mesma regra dos locais)
       checkinPlanos: parsed.checkinPlanos ?? PLANOS_INICIAIS.map((p) => ({ ...p, cotas: { ...p.cotas } })),
@@ -297,6 +298,16 @@ export const localRepo: Repo = {
   async deleteSorteados(chave) {
     const d = read()
     d.sorteios = d.sorteios.filter((s) => s.chave !== chave)
+    write(d)
+  },
+  async saveVaga(v) {
+    const d = read()
+    upsertEm(d.vagas, v)
+    write(d)
+  },
+  async deleteVaga(id) {
+    const d = read()
+    d.vagas = d.vagas.filter((v) => v.id !== id)
     write(d)
   },
   async saveMensalidade(ficha) {

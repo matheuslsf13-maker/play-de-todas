@@ -151,6 +151,7 @@ import {
 } from '../lib/mensalidade'
 import { emDiaNaData } from '../lib/fichaDaMensalidade'
 import { EscolherCompensacao, useCompensarFalta } from '../components/FichaDaMensalidade'
+import { PerguntaDaVaga, useVagaDeMensalista } from '../components/VagaDeMensalista'
 import { diaDoPlay, diaJaExiste, pendentesNoPlay, prepararPagamento } from '../lib/pagamentoNaLista'
 import { formatarReais, lerValor } from '../lib/checkins'
 import { selosDosPlays } from '../lib/selos'
@@ -2138,9 +2139,10 @@ function PlayDetail({
   onReconfigurar: () => void
   onToast: (m: string) => void
 }) {
-  const { data, nameOf, playerById, canEdit, saveMatches, savePlayer, saveSession, anotarNoPlay, mesclarNoPlay, replaceSessionMatches, saveCheckinDia, saveCheckin, saveCheckinPagamento } =
+  const { data, nameOf, playerById, canEdit, saveMatches, savePlayer, saveSession, anotarNoPlay, mesclarNoPlay, replaceSessionMatches, saveCheckinDia, saveCheckin, saveCheckinPagamento, saveVaga, deleteVaga } =
     useStore()
   const compensarFalta = useCompensarFalta()
+  const { marcar: marcarVaga } = useVagaDeMensalista()
   const [showRank, setShowRank] = useState(false)
   /** ⋯ do ranking do dia e o sorteio aberto dele (dono, 24/11) */
   const [menuRank, setMenuRank] = useState(false)
@@ -3776,6 +3778,10 @@ function PlayDetail({
       return
     }
     for (const d of r.dias) saveCheckinDia(d)
+    for (const v of r.vagas) {
+      deleteVaga(v.sai)
+      saveVaga(v.entra)
+    }
     await saveSession(comEvento(r.sessao, 'adiar', `Play adiado de ${dateLabel(session.date)} para ${dateLabel(novaData)}`))
     setAdiando(false)
     onToast(`Play adiado para ${dateLabel(novaData)} 📅`)
@@ -4584,11 +4590,12 @@ function PlayDetail({
           entraId={faltaNoPlay.entra && 'id' in faltaNoPlay.entra ? faltaNoPlay.entra.id : null}
           entraNome={faltaNoPlay.entra ? ('id' in faltaNoPlay.entra ? nameOf(faltaNoPlay.entra.id) : faltaNoPlay.entra.nome) : null}
           onCancelar={() => setFaltaNoPlay(null)}
-          onConcluir={async ({ avisou, compensacao, pagou, comCheckin }) => {
+          onConcluir={async ({ avisou, compensacao, pagou, comCheckin, vaga }) => {
             const p = faltaNoPlay
             setFaltaNoPlay(null)
             await substituir(p)
             const sai = p.sai as string
+            if (vaga !== undefined) marcarVaga(session.date, sai, vaga)
             if (avisou && compensacao) {
               try {
                 compensarFalta(sai, compensacao, session.date, `falta:play:${session.id}:${sai}`)
@@ -4599,7 +4606,7 @@ function PlayDetail({
             // a substituta pagou: o lancamento dela ja sai ligado a mensalista (metade do pago vai para o caixa de eventos)
             const entraId = p.entra && 'id' in p.entra ? p.entra.id : null
             // nao pagou na hora: fica pendente no dia (com a mensalista, se ela avisou: o caixa de eventos sai quando pagar)
-            if (pagou === null || !avisou) anotarPendente(entraId, avisou ? sai : null)
+            if (pagou === null || !avisou) anotarPendente(entraId, avisou && vaga === undefined ? sai : null)
             if (pagou !== null && avisou) {
               if (!entraId) {
                 onToast('Lance o 💰 da substituta na aba Financeiro (cadastro novo) e marque "Entrou no lugar de uma mensalista"')
@@ -6432,10 +6439,12 @@ function FaltaDaMensalistaNoPlay({
   entraId: string | null
   entraNome: string | null
   onCancelar: () => void
-  onConcluir: (r: { avisou: boolean; compensacao: 'credito' | 'checkin' | null; pagou: number | null; comCheckin?: boolean }) => void
+  onConcluir: (r: { avisou: boolean; compensacao: 'credito' | 'checkin' | null; pagou: number | null; comCheckin?: boolean; vaga?: boolean }) => void
 }) {
   const { data, nameOf } = useStore()
-  const [passo, setPasso] = useState<'avisou' | 'compensar' | 'pagamento'>('avisou')
+  const { tem: temVaga } = useVagaDeMensalista()
+  const [passo, setPasso] = useState<'avisou' | 'compensar' | 'pagamento' | 'vaga'>('avisou')
+  const [avisou, setAvisou] = useState(false)
   const [compensacao, setCompensacao] = useState<'credito' | 'checkin' | null>(null)
   const dia = diaDoPlay(data, sessionId, date)
   const [comCheckin, setComCheckin] = useState(false)
@@ -6450,7 +6459,12 @@ function FaltaDaMensalistaNoPlay({
           <>
             <p style={{ margin: 0 }}><strong>{nameOf(sai)} é mensalista. Ela avisou com 24h de antecedência?</strong></p>
             <button className="btn teal block" onClick={() => setPasso('compensar')}>Sim, avisou</button>
-            <button className="btn danger block" onClick={() => onConcluir({ avisou: false, compensacao: null, pagou: null })}>Não avisou</button>
+            <button
+              className="btn danger block"
+              onClick={() => (temVaga ? (setAvisou(false), setPasso('vaga')) : onConcluir({ avisou: false, compensacao: null, pagou: null }))}
+            >
+              Não avisou
+            </button>
           </>
         )}
         {passo === 'compensar' && (
@@ -6459,10 +6473,16 @@ function FaltaDaMensalistaNoPlay({
             dataDoPlay={date}
             onEscolher={(t) => {
               setCompensacao(t)
-              if (entraNome) setPasso('pagamento')
+              setAvisou(true)
+              // com o script 45 nao se marca a substituta: pergunta se a vaga abre (quem pagar preenche)
+              if (temVaga) setPasso('vaga')
+              else if (entraNome) setPasso('pagamento')
               else onConcluir({ avisou: true, compensacao: t, pagou: null })
             }}
           />
+        )}
+        {passo === 'vaga' && (
+          <PerguntaDaVaga nome={nameOf(sai)} onResposta={(vaga) => onConcluir({ avisou, compensacao: avisou ? compensacao : null, pagou: null, vaga })} />
         )}
         {passo === 'pagamento' && entraNome && (
           <>

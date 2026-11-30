@@ -114,6 +114,10 @@ export function aplicarNaStore(d: AppData, op: WriteOp, hasSupabase: boolean): A
       return { ...d, sorteios: upsert(d.sorteios, op.sorteado) }
     case 'deleteSorteados':
       return { ...d, sorteios: d.sorteios.filter((s) => s.chave !== op.chave) }
+    case 'saveVaga':
+      return { ...d, vagas: upsert(d.vagas, op.vaga) }
+    case 'deleteVaga':
+      return { ...d, vagas: d.vagas.filter((v) => v.id !== op.vagaId) }
     case 'saveItemDaMensalidade':
       return { ...d, mensalidadeItens: upsert(d.mensalidadeItens, op.item) }
     case 'deleteItemDaMensalidade':

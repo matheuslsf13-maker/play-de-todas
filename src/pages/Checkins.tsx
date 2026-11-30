@@ -44,6 +44,7 @@ import {
   descontoDoAluguel,
   DESCONTO_DO_PLANO,
   entradasDosEventos,
+  vagasDoPlay,
   saidasDosEventos,
   saldoDosEventosEm,
   type EntradaDosEventos,
@@ -89,6 +90,7 @@ import {
   type Player,
 } from '../lib/types'
 import { gerarXlsx } from '../lib/xlsx'
+import { useVagaDeMensalista } from '../components/VagaDeMensalista'
 
 /**
  * ✅ CHECK-INS
@@ -693,6 +695,7 @@ function LinhaDeLancamento({
   const falta = mov?.tipo === 'lancamento' ? mov.falta : Math.max(0, -saldo)
   const quitou = mov?.tipo === 'lancamento' ? mov.dividaQuitada : 0
   const sobra = mov?.tipo === 'lancamento' ? mov.sobra : Math.max(0, saldo)
+  const vaga = useMemo(() => (veDinheiro ? vagasDoPlay(data).find((v) => v.checkin?.id === checkin.id) : undefined), [data, veDinheiro, checkin.id])
 
   return (
     <div
@@ -712,6 +715,9 @@ function LinhaDeLancamento({
             🔁 entrou no lugar de {nameOf(checkin.substitui)} (mensalista)
             {substituiNaLista === checkin.substitui ? `, pela lista do play de ${dateLabel(dia.date).slice(0, 5)}` : substituiNaLista !== undefined ? ', inserido manualmente' : ''}
           </span>
+        )}
+        {vaga && (
+          <span className="selo-substituta">🔁 na vaga de {nameOf(vaga.vaga.player_id)}: metade ({formatarReais(vaga.valor)}) foi para a caixinha</span>
         )}
         <span className="tiny muted">
           {!checkin.compareceu
@@ -1035,7 +1041,7 @@ function HistoricoDosEventos({
   /** "Usar a caixinha": vai para o Caixa com a opcao marcada. */
   onUsar?: () => void
 }) {
-  const { data, nameOf, saveCheckin, saveCaixa, deleteCaixa, repo } = useStore()
+  const { data, nameOf, saveCheckin, saveCaixa, deleteCaixa, deleteVaga, repo } = useStore()
   const [movimentar, setMovimentar] = useState(false)
   /** Transferencia, entrada externa e devolucao sao lancamentos feitos na mao: tirar = apagar o lancamento. */
   function apagarMovimento(caixaId: string, texto: string) {
@@ -1052,7 +1058,12 @@ function HistoricoDosEventos({
       apagarMovimento(e.caixa_id ?? '', `Desfazer ${qual} de ${formatarReais(e.valor)} de ${dateLabel(e.date)}?\n\n${efeito}`)
       return
     }
-    if (e.origem === 'substituta') {
+    if (e.origem === 'vaga') {
+      if (!confirm(`Tirar ${formatarReais(e.valor)} da caixinha?
+
+A vaga de mensalista de ${nameOf(e.substitui ?? '')} em ${dateLabel(e.date)} é fechada (como se ninguém tivesse jogado no lugar dela). O que ${nameOf(e.player_id ?? '')} pagou continua lançado, inteiro no saldo dela.`)) return
+      deleteVaga(e.vaga_id ?? '')
+    } else if (e.origem === 'substituta') {
       const c = data.checkins.find((x) => x.id === e.checkin_id)
       if (!c || !confirm(`Tirar ${formatarReais(e.valor)} do caixa de eventos?
 
@@ -1096,10 +1107,13 @@ O desconto do aluguel de ${dateLabel(e.date)} vai a zero. O valor pago continua 
   }
   const saidas = useMemo(() => saidasDosEventos(data).filter((x) => monthOf(x.date) <= ate && x.coberto > 0), [data, ate])
   const total = entradas.reduce((t, e) => t + e.valor, 0) - saidas.reduce((t, x) => t + x.coberto, 0)
+  // a vaga de mensalista ainda sem pagante (dono, 30/11): aparece, sem valor, ate alguem pagar o play
+  const semPagante = useMemo(() => vagasDoPlay(data).filter((v) => !v.checkin && monthOf(v.vaga.date) <= ate).map((v) => v.vaga), [data, ate])
   // entradas e gastos juntos, do mais recente ao mais antigo
   const linhas = [
-    ...entradas.map((e) => ({ date: e.date, entrada: e, saida: null })),
-    ...saidas.map((x) => ({ date: x.date, entrada: null, saida: x })),
+    ...entradas.map((e) => ({ date: e.date, entrada: e, saida: null, aberta: null })),
+    ...saidas.map((x) => ({ date: x.date, entrada: null, saida: x, aberta: null })),
+    ...semPagante.map((v) => ({ date: v.date, entrada: null, saida: null, aberta: v })),
   ].sort((a, b) => b.date.localeCompare(a.date))
   const rotuloDe = (id: string) => {
     const l = data.caixa.find((c) => c.id === id)
@@ -1131,7 +1145,7 @@ O desconto do aluguel de ${dateLabel(e.date)} vai a zero. O valor pago continua 
               </button>
             )}
             <div className="tiny muted">
-              Entra metade do que a substituta paga, a economia do aluguel no plano mensal e o que for colocado na mão
+              Entra metade do valor do play de quem joga na vaga de uma mensalista, a economia do aluguel no plano mensal e o que for colocado na mão
               (do caixa ou de fora). Sai quando um gasto de
               Brindes e presentes ou Confraternização usa a caixinha; o que passar do saldo sai do caixa geral.
             </div>
@@ -1143,7 +1157,23 @@ O desconto do aluguel de ${dateLabel(e.date)} vai a zero. O valor pago continua 
         ) : (
           <table className="table">
             <tbody>
-              {linhas.map(({ entrada: e, saida: x }, i) => x?.devolucao ? (
+              {linhas.map(({ entrada: e, saida: x, aberta: v }, i) => v ? (
+                <tr key={i}>
+                  <td>
+                    <b>🔁 Vaga de {nameOf(v.player_id)}: sem pagante</b>
+                    <div className="tiny muted">{dateLabel(v.date)} · entra metade do valor do play quando alguém que não é mensalista pagar</div>
+                  </td>
+                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <span className="muted">R$ 0,00</span>
+                    {podeEditar && (
+                      <button className="btn ghost sm" style={{ display: 'block', marginTop: 6, marginLeft: 'auto' }} aria-label="Fechar a vaga"
+                        onClick={() => { if (confirm(`Fechar a vaga de ${nameOf(v.player_id)} em ${dateLabel(v.date)}?
+
+Fica como se ninguém fosse jogar no lugar dela.`)) deleteVaga(v.id) }}>🗑️ Tirar</button>
+                    )}
+                  </td>
+                </tr>
+              ) : x?.devolucao ? (
                 <tr key={i}>
                   <td>
                     <b>Devolvido ao caixa</b>
@@ -1173,7 +1203,14 @@ O desconto do aluguel de ${dateLabel(e.date)} vai a zero. O valor pago continua 
               ) : e && (
                 <tr key={i}>
                   <td>
-                    {e.origem === 'substituta' ? (
+                    {e.origem === 'vaga' ? (
+                      <>
+                        <b>🔁 Vaga de {nameOf(e.substitui ?? '')}</b>
+                        <div className="tiny muted">
+                          {dateLabel(e.date)} · {nameOf(e.player_id ?? '')} pagou o play · metade do valor do play
+                        </div>
+                      </>
+                    ) : e.origem === 'substituta' ? (
                       <>
                         <b>🔁 {nameOf(e.player_id ?? '')}</b> no lugar de <b>{e.substitui ? nameOf(e.substitui) : '?'}</b>
                         <div className="tiny muted">
@@ -2775,6 +2812,7 @@ function LancarModal({
   const [observacao, setObservacao] = useState(pagExistente?.observacao ?? '')
   /** A mensalista que ela substituiu (a avulsa que entrou no lugar de quem avisou com 24h). */
   const [substitui, setSubstitui] = useState<string | null>(existente?.substitui ?? null)
+  const { tem: temVaga } = useVagaDeMensalista()
   const [prefeito, setPrefeito] = useState(Boolean(existente))
   /** O dia em que ela fez o check-in no app (script 42): vazio = o dia do play. */
   const [dataCheckin, setDataCheckin] = useState(existente?.data_checkin ?? '')
@@ -2788,7 +2826,7 @@ function LancarModal({
     let vivo = true
     repo.carregarLista({ sessionId: dia.session_id }).then((l) => {
       const n = l?.nomes.find((x) => x.player_id === playerId && !x.saiu_em && x.substitui)
-      if (vivo && n?.substitui) setSubstitui((atual) => atual ?? n.substitui!)
+      if (vivo && n?.substitui && !temVaga) setSubstitui((atual) => atual ?? n.substitui!)
     }).catch(() => {})
     return () => { vivo = false }
   }, [existente, playerId, dia?.session_id, repo])
@@ -3138,8 +3176,9 @@ function LancarModal({
               <input type="checkbox" checked={pagamentoConfirmado} onChange={(e) => setPagamentoConfirmado(e.target.checked)} />
               <span className="grow"><strong>Pagamento confirmado</strong><span className="tiny muted" style={{ display: 'block' }}>o dinheiro (ou o Pix) chegou</span></span>
             </label>
-            {LIGA.id === 'feminino' && compareceu && (() => {
-              // SUBSTITUTA (dono, 07/11): so quem nao e mensalista em dia neste dia entra no lugar de uma
+            {LIGA.id === 'feminino' && compareceu && (!temVaga || existente?.substitui) && (() => {
+              // SUBSTITUTA (dono, 07/11; regra antiga): so quem nao e mensalista em dia neste dia entra no lugar de uma.
+              // Com o script 45 nao se marca ninguem (a vaga de mensalista se preenche sozinha); so o lancamento antigo marcado mostra
               const p = data.players.find((x) => x.id === playerId)
               if (!p || (categoriaDe(p) === 'mensalista' && emDiaNaData(data, p, dia.date))) return null
               const mensalistas = data.players

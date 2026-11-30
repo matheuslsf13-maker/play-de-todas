@@ -16,6 +16,7 @@ import type {
   Checkin,
   CheckinConta,
   CheckinDia,
+  VagaDeMensalista,
   CheckinLocal,
   CheckinPagamento,
   PlaySession,
@@ -972,7 +973,8 @@ export type EntradaDosEventos = {
   date: string
   valor: number
   /** transferencia = "Transferir do caixa"; externa = dinheiro de fora (terceiros ou aporte pessoal), que e receita extra. */
-  origem: 'substituta' | 'aluguel' | 'transferencia' | 'externa'
+  /** vaga = vaga de mensalista (script 45): metade do valor cheio do play, paga por quem preencheu a vaga. */
+  origem: 'substituta' | 'vaga' | 'aluguel' | 'transferencia' | 'externa'
   descricao?: string
   /** substituta: quem jogou e no lugar de quem; aluguel, transferencia e externa: o lancamento do caixa. */
   player_id?: string
@@ -982,6 +984,87 @@ export type EntradaDosEventos = {
   checkin_id?: string
   caixa_id?: string
   valor_cobrado?: number
+  vaga_id?: string
+}
+
+/** Uma vaga de mensalista e quem a preencheu (sem ninguem ainda = `checkin` vazio). */
+export type VagaPreenchida = { vaga: VagaDeMensalista; checkin?: Checkin; valor: number }
+
+/**
+ * VAGAS DE MENSALISTA (script 45, dono 30/11): em cada data, as vagas (pela ordem em que foram abertas) sao
+ * preenchidas pelos lancamentos que pagaram o play, na ordem em que o pagamento foi confirmado. Paga o play quem
+ * veio, devia algo e fechou o play (com Pix confirmado e/ou credito; o que pagou de divida antiga nao entra).
+ * Metade do valor cheio do dia vai para a caixinha, fixa. Lancamento com o `substitui` antigo segue a regra antiga.
+ */
+/**
+ * Quanto de cada play foi pago com DINHEIRO (dono, 30/11): o Pix que ficou no play (o que passou quitou divida) mais
+ * o credito usado que veio de dinheiro, gastando o credito mais antigo primeiro (como `origemDoSaldo`). Credito de
+ * acerto sem dinheiro (perdao, presente) nao conta; o credito da mensalidade nao renovada e o check-in que pagou
+ * divida sao dinheiro de verdade (o Pix e a arena ja receberam).
+ */
+function dinheiroNosPlays(extrato: Movimento[]): Map<string, number> {
+  const out = new Map<string, number>()
+  let lotes: { resta: number; dinheiro: boolean }[] = []
+  for (const m of extrato) {
+    if (m.tipo === 'lancamento') {
+      // o credito usado sai dos lotes positivos mais antigos (o que o extrato ja tirou do saldo)
+      let usar = m.creditoUsado
+      let doCredito = 0
+      for (const l of lotes) {
+        if (usar <= 0) break
+        if (l.resta <= 0) continue
+        const usa = Math.min(usar, l.resta)
+        if (l.dinheiro) doCredito += usa
+        usar = centavos(usar - usa)
+      }
+      out.set(m.checkin.id, centavos(Math.min(m.pago, m.devido) + doCredito))
+    }
+    const dinheiro = m.tipo === 'lancamento' || m.acerto.dinheiro || /^(mensalidade-credito|divida):/.test(m.acerto.id)
+    let efeito = m.tipo === 'acerto' ? m.acerto.valor : centavos(m.pago - m.devido)
+    while (efeito !== 0 && lotes.length > 0 && Math.sign(lotes[0].resta) !== Math.sign(efeito)) {
+      const usa = Math.min(Math.abs(efeito), Math.abs(lotes[0].resta)) * Math.sign(efeito)
+      lotes[0] = { ...lotes[0], resta: centavos(lotes[0].resta + usa) }
+      efeito = centavos(efeito - usa)
+      if (lotes[0].resta === 0) lotes = lotes.slice(1)
+    }
+    if (efeito !== 0) lotes.push({ resta: efeito, dinheiro })
+  }
+  return out
+}
+
+export function vagasDoPlay(data: AppData): VagaPreenchida[] {
+  if (data.vagas.length === 0) return []
+  const porData = new Map<string, VagaDeMensalista[]>()
+  for (const v of data.vagas) porData.set(v.date, [...(porData.get(v.date) ?? []), v])
+  const diasDaData = new Map<string, CheckinDia[]>()
+  for (const d of data.checkinDias) if (porData.has(d.date)) diasDaData.set(d.date, [...(diasDaData.get(d.date) ?? []), d])
+  const extratos = new Map<string, Movimento[]>()
+  const extrato = (id: string) => extratos.get(id) ?? extratos.set(id, extratoDaAtleta(data, id)).get(id)!
+  const dinheiros = new Map<string, Map<string, number>>()
+  const dinheiroDe = (id: string) => dinheiros.get(id) ?? dinheiros.set(id, dinheiroNosPlays(extrato(id))).get(id)!
+  const out: VagaPreenchida[] = []
+  for (const [date, vagas] of porData) {
+    const dias = diasDaData.get(date) ?? []
+    const ids = new Set(dias.map((d) => d.id))
+    const cheio = Math.max(0, ...dias.map((d) => d.valor_cheio))
+    const metade = centavos(cheio / 2)
+    const pagantes = data.checkins
+      .filter((c) => ids.has(c.dia_id) && c.compareceu && !c.substitui)
+      .flatMap((c) => {
+        const m = extrato(c.player_id).find((x) => x.tipo === 'lancamento' && x.checkin.id === c.id)
+        if (!m || m.tipo !== 'lancamento' || m.devido <= 0 || m.falta > 0) return []
+        // o Pix so vale confirmado (o check-in pendente nao segura nada); toda vaga ocupada tem de render a metade em dinheiro
+        if (m.pago > 0 && !m.pag?.pagamento_confirmado) return []
+        if ((dinheiroDe(c.player_id).get(c.id) ?? 0) < metade) return []
+        return [{ c, quando: (m.pago > 0 ? m.pag?.confirmado_em : null) ?? c.created_at }]
+      })
+      .sort((a, b) => a.quando.localeCompare(b.quando))
+    vagas
+      .slice()
+      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+      .forEach((vaga, i) => out.push({ vaga, checkin: pagantes[i]?.c, valor: pagantes[i] ? metade : 0 }))
+  }
+  return out
 }
 
 /** Tudo o que entrou no caixa de eventos, do mais recente ao mais antigo (o resumo soma esta lista). */
@@ -997,6 +1080,9 @@ export function entradasDosEventos(data: AppData): EntradaDosEventos[] {
     const doCheckin = c.modo === 'checkin' ? Math.max(0, dia.valor_cheio - dia.valor_com_checkin) : 0
     const valor = centavos((pix + doCheckin) / 2)
     if (valor) out.push({ date: dia.date, valor, origem: 'substituta', checkin_id: c.id, player_id: c.player_id, substitui: c.substitui ?? undefined, pix, doCheckin })
+  }
+  for (const v of vagasDoPlay(data)) {
+    if (v.checkin && v.valor) out.push({ date: v.vaga.date, valor: v.valor, origem: 'vaga', vaga_id: v.vaga.id, checkin_id: v.checkin.id, player_id: v.checkin.player_id, substitui: v.vaga.player_id })
   }
   for (const l of data.caixa) {
     const valor = economiaDoAluguel(l)

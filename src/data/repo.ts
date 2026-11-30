@@ -3,6 +3,7 @@ import type {
   Mensalidade,
   Ajuste,
   Sorteado,
+  VagaDeMensalista,
   ItemDaMensalidade,
   Plano,
   AppData,
@@ -62,6 +63,9 @@ export interface Repo {
   saveSorteado(s: Sorteado): Promise<void>
   /** Apaga o historico de uma lista de sorteio. */
   deleteSorteados(chave: string): Promise<void>
+  /** Vaga de mensalista (script 45). */
+  saveVaga(v: VagaDeMensalista): Promise<void>
+  deleteVaga(id: string): Promise<void>
   saveItemDaMensalidade(item: ItemDaMensalidade): Promise<void>
   deleteItemDaMensalidade(id: string): Promise<void>
   juntarMensalidades(origem: string, destino: string): Promise<void>
