@@ -3,8 +3,8 @@ import { avisosDoBanco } from '../data/supabaseRepo'
 import { useStore } from '../lib/store'
 
 /**
- * VAGA DE MENSALISTA (script 45, dono 30/11): a mensalista sai e a organizadora diz se alguém vai jogar no lugar
- * dela. "Sim" abre uma vaga naquele play; quem paga o play preenche, pela ordem do pagamento confirmado
+ * VAGA DE MENSALISTA (script 45, dono 30/11): a mensalista sai e a organizadora diz se ela e substituida por uma
+ * pagante. "Sim" abre uma vaga naquele play; quem paga o play preenche, pela ordem do pagamento confirmado
  * (`vagasDoPlay` em checkins.ts). Sem o script 45 (`tem` falso) vale a regra antiga (a substituta marcada).
  */
 export function useVagaDeMensalista() {
@@ -20,19 +20,19 @@ export function useVagaDeMensalista() {
   return { tem, marcar }
 }
 
-/** "Alguém vai jogar no lugar dela?" — Sim abre a vaga, Não não. */
+/** "Substituir por uma pagante?" (dono, 30/11) — Sim abre a vaga, Não não. */
 export function PerguntaDaVaga({ nome, ocupada, onResposta }: { nome: string; ocupada?: boolean; onResposta: (sim: boolean) => void }) {
   return (
     <>
       <p style={{ margin: 0 }}>
-        <strong>Alguém vai jogar no lugar de {nome}?</strong>
+        <strong>Substituir {nome} por uma pagante?</strong>
         <br />
         <span className="small muted">
-          Sim: a primeira não mensalista que pagar o play fica com a vaga dela, e metade do valor do play vai para a 🎉 caixinha.
+          A primeira não mensalista que pagar o play fica com a vaga dela, e metade do valor do play vai para a 🎉 caixinha.
         </span>
       </p>
-      <button className="btn teal block" disabled={ocupada} onClick={() => onResposta(true)}>Sim, alguém vai jogar</button>
-      <button className="btn ghost block" disabled={ocupada} onClick={() => onResposta(false)}>Não, ninguém</button>
+      <button className="btn teal block" disabled={ocupada} onClick={() => onResposta(true)}>Sim, substituir por pagante</button>
+      <button className="btn ghost block" disabled={ocupada} onClick={() => onResposta(false)}>Não substituir</button>
     </>
   )
 }

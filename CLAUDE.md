@@ -743,7 +743,7 @@ masculino e o misto descrevem esse código parado.
   (automático)" (`fichaDe` = `fichaBruta` + esse item) e no saldo um acerto negativo; o Excel segue o mesmo.
 - **🔁 Vaga de mensalista** (dono, 30/11; script 45, `vagas_de_mensalista` + `checkin_pagamentos.confirmado_em`, `vagasDoPlay` em
   `checkins.ts`, `components/VagaDeMensalista.tsx`, `tests/vagaDeMensalista.test.ts`): tirar a mensalista (Tirar, ⇅ Trocar, Entra / sai)
-  pergunta as 24h (e a compensação) e depois **"Alguém vai jogar no lugar dela?"**. Sim = uma vaga naquele play (id
+  pergunta as 24h (e a compensação) e depois **"Substituir X por uma pagante?"**. Sim = uma vaga naquele play (id
   `vaga:<data>:<mensalista>`). Ninguém é marcada: as vagas (pela ordem em que abriram) vão para quem **pagou o play**, na ordem do
   **pagamento confirmado** (`confirmado_em`, gravado pela store ao marcar; sem ele, a hora do lançamento): veio, devia algo e fechou o
   play com Pix confirmado e/ou crédito (pago só em parte não entra; quem pagou dívida + play conta só o play). A parte em **dinheiro**
