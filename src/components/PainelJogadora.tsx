@@ -5,7 +5,8 @@ import CampoDeBusca from './CampoDeBusca'
 import { ComparadorDeAtletas } from './Comparador'
 import GraficoDeForca from './GraficoDeForca'
 import HistoricoDePartidas from './HistoricoDePartidas'
-import { NomeClicavel } from './NomeClicavel'
+import DetalheDupla from './DetalheDaDupla'
+import { NomeClicavel, ProvedorDePerfil } from './NomeClicavel'
 import { ListaExpansivel } from './StatsPecas'
 import { Avatar, Empty } from './ui'
 import {
@@ -18,6 +19,7 @@ import {
 } from '../lib/forca'
 import { movimentoDaForca } from '../lib/movimentoDoStats'
 import { normalizar } from '../lib/roster'
+import { duplasDoRecorte } from '../lib/duplasDoRecorte'
 import {
   balance,
   emptyStat,
@@ -28,6 +30,7 @@ import {
   partnerStats,
   winRate,
   type computeStats,
+  type DuoStat,
   type PairKeyStat,
   type playedMatches,
 } from '../lib/stats'
@@ -316,7 +319,7 @@ export default function PainelJogadora({
         </div>
       )}
 
-      {aba === 'parcerias' && <Parcerias jogadora={selected} pares={meusPares} rivais={meusRivais} />}
+      {aba === 'parcerias' && <Parcerias jogadora={selected} pares={meusPares} rivais={meusRivais} matches={matches} />}
 
       {aba === 'comparar' && <ComparadorDeAtletas key={selected} inicial={selected} matches={matches} stats={stats} streaks={streaks} period={period} comJogo={comJogo} />}
       </ConteudoQueDesliza>
@@ -438,9 +441,13 @@ function Escada({
 }
 
 /** Parcerias: com quem e contra quem jogou, por jogos ou por aproveitamento. */
-function Parcerias({ jogadora, pares, rivais }: { jogadora: string; pares: PairKeyStat[]; rivais: PairKeyStat[] }) {
+function Parcerias({ jogadora, pares, rivais, matches }: { jogadora: string; pares: PairKeyStat[]; rivais: PairKeyStat[]; matches: ReturnType<typeof playedMatches> }) {
   const { data, nameOf, playerById, canEdit } = useStore()
   const [lado, setLado] = useState<Lado>('com')
+  // tocar na parceira abre o stats da dupla das duas, nao o perfil dela (dono, 01/12)
+  const [dupla, setDupla] = useState<DuoStat | null>(null)
+  const duplas = useMemo(() => duplasDoRecorte(data.sessions, matches), [data.sessions, matches])
+  const abrirDupla = (outra: string) => setDupla(duplas.find((d) => d.key === pairKey(jogadora, outra)) ?? null)
   // "com quem": o entrosamento da dupla, como no resto do app (era "N pts juntas"); oculto com alguém em avaliação
   const forcas = useMemo(() => forcaDeDuplas(data), [data])
   const avaliacao = useMemo(() => emAvaliacao(data), [data])
@@ -451,11 +458,11 @@ function Parcerias({ jogadora, pares, rivais }: { jogadora: string; pares: PairK
   )
   const itens: ReactNode[] = lista.map((p) => {
     const pct = Math.round(rate(p) * 100)
-    return (
-      <div key={p.other_id} className="st-linha">
+    const conteudo = (
+      <>
         <Avatar player={playerById(p.other_id)} size={40} />
         <span className="st-nome">
-          <b><NomeClicavel id={p.other_id}>{nameOf(p.other_id)}</NomeClicavel></b>
+          <b>{lado === 'com' ? nameOf(p.other_id) : <NomeClicavel id={p.other_id}>{nameOf(p.other_id)}</NomeClicavel>}</b>
           <span>
             {plural(p.matches, 'jogo')}
             {lado === 'com' && (() => {
@@ -476,7 +483,12 @@ function Parcerias({ jogadora, pares, rivais }: { jogadora: string; pares: PairK
           <b>{p.wins}-{p.losses}</b>
           <span className="tiny muted">{pct}%</span>
         </span>
-      </div>
+      </>
+    )
+    return lado === 'com' ? (
+      <button key={p.other_id} type="button" className="st-linha" onClick={() => abrirDupla(p.other_id)}>{conteudo}</button>
+    ) : (
+      <div key={p.other_id} className="st-linha">{conteudo}</div>
     )
   })
   return (
@@ -496,6 +508,11 @@ function Parcerias({ jogadora, pares, rivais }: { jogadora: string; pares: PairK
       <div className="st-card">
         {itens.length === 0 ? <Empty icon="🏐">Nada por aqui ainda.</Empty> : <ListaExpansivel itens={itens} visiveis={LINHAS_DE_CARA} rotulo={lado === 'com' ? 'as parcerias' : 'as adversárias'} />}
       </div>
+      {dupla && (
+        <ProvedorDePerfil value={null}>
+          <DetalheDupla duo={dupla} matches={matches} onClose={() => setDupla(null)} />
+        </ProvedorDePerfil>
+      )}
     </>
   )
 }
