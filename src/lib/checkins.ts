@@ -178,8 +178,8 @@ export function contaDoCheckin(data: AppData, c: Pick<Checkin, 'player_id' | 'co
  */
 function itensDeCheckin(data: AppData): { id: string; player_id: string; conta_id: string | null; local_id: string | null; date: string; confirmado: boolean; descricao: string }[] {
   const daFicha = (data.mensalidadeItens ?? [])
-    // a ficha e da regra nova; o check-in conta no mes da DATA (o ciclo de dezembro comeca em 06/11)
-    .filter((i) => i.tipo === 'checkin' && i.mes >= MES_INICIAL)
+    // conta no mes da DATA (o ciclo de dezembro comeca em 06/11); os de mes < MES_INICIAL pagaram a mensalidade antiga: so arena
+    .filter((i) => i.tipo === 'checkin')
     .map((i) => ({ id: i.id, player_id: i.player_id, conta_id: i.conta_id, local_id: i.local_id, date: i.date, confirmado: i.confirmado, descricao: `mensalidade de ${monthLabel(i.mes).toLowerCase()}` }))
   const daDivida = (data.checkinAcertos ?? [])
     .filter((a) => a.local_id && !a.credito_de)

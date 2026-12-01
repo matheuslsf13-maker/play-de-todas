@@ -798,6 +798,10 @@ masculino e o misto descrevem esse código parado.
 - **As contagens batem** (08/11): os chips de categoria de Financeiro › Atletas contam e filtram só as ativas (inativas
   ficam em "Todas"); a aba Mensalistas explica embaixo do "N de L" quem mais aparece na lista (não renovaram, ex com
   saldo) e quantas inativas ficam de fora.
+- **Check-in retroativo da mensalidade antiga** (Ingryd, 01/12; `NovoCheckin` em `FichaDaMensalidade.tsx`): com data antes de
+  dezembro/2026, o ➕ Check-in oferece "Era da mensalidade de novembro". Marcado, grava com `mes` = o mês da data (< `MES_INICIAL`,
+  sem cabeçalho): a ficha ignora (não vira "1/4" de dezembro), mas conta na cota, no relatório da arena e no aluguel (os dois
+  filtros `mes >= MES_INICIAL` saíram de `checkinsNaArenaPorOrigem` e `itensDeCheckin`). Aparece na ficha de dezembro, com ✕.
 - **Check-in da ficha gasta a cota do mês da DATA** e entra no relatório da arena ("mensalidade de …")
   (`disponibilidade`, `relatorioDasArenas` em `checkins.ts`). No dia do play, as mensalistas em dia aparecem
   "📅 … sem cobrança" (derivado) e o Lançar avisa para não cobrar (dívida falsa).
