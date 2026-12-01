@@ -8,7 +8,7 @@ import { checkinsDaFicha, fichaDe } from '../src/lib/fichaDaMensalidade'
 test('aluguel de janeiro: check-ins da V3 em dezembro (sem contar o uso do crédito) e o exemplo do dono', () => {
   const data = emptyData()
   data.checkinLocais = LOCAIS_INICIAIS
-  const [v3, outra] = data.checkinLocais
+  const [v3, itaparica, outra] = data.checkinLocais
   data.checkinDias = ['2026-12-03', '2026-12-10', '2027-01-07'].map((date) => ({
     id: date, date, session_id: null, titulo: null, valor_cheio: 50, valor_com_checkin: 20, created_at: '',
   }))
@@ -30,6 +30,9 @@ test('aluguel de janeiro: check-ins da V3 em dezembro (sem contar o uso do créd
   }]
   // 7 plays + o "nao veio, mas fez o check-in" + o da mensalidade; o USO do credito nao e check-in novo
   assert.equal(checkinsNaArena(data, v3.id, '2026-12'), 9)
+  // a Itaparica e da mesma afiliacao: a V3 abate os de la tambem (a GW nao)
+  data.checkins.push(play('na-itaparica', { local_id: itaparica.id }))
+  assert.equal(checkinsNaArena(data, v3.id, '2026-12'), 10)
   // o exemplo do dono: 10 check-ins no mes anterior
   assert.deepEqual(contaDoAluguel({ valorNoPlano: 1824, checkinsMesAnterior: 10 }), {
     semPlano: 1920, economia: 96, credito: 250, pagarNoPix: 1574,

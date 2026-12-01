@@ -70,7 +70,7 @@ export function planilhasDasArenas(rel: Relatorio, data?: AppData, meses: string
       if (data && b.local && alugueis.length > 0) {
         linhas.push([], ['ALUGUÉIS'], [
           'Data do pagamento', 'Descrição', 'Tipo', 'Valor cobrado', 'Desconto (%)', 'Check-ins de', 'Check-ins abatidos',
-          'Abatido em check-ins', 'Pago no Pix', 'Check-ins feitos aqui nesse mês', 'Confere',
+          'Abatido em check-ins', 'Pago no Pix', 'Check-ins feitos aqui e nas afiliadas nesse mês', 'Confere',
         ])
         for (const l of alugueis) {
           const mesDosCheckins = mesAnterior(monthOf(l.date))
