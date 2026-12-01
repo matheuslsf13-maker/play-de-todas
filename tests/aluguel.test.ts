@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkinsNaArena, contaDoAluguel } from '../src/lib/aluguel'
-import { LOCAIS_INICIAIS, economiaDoAluguel, entradasDosEventos, resumoDoCaixa, saidasDosEventos, saldoDosEventosEm } from '../src/lib/checkins'
+import { LOCAIS_INICIAIS, economiaDoAluguel, relatorioDasArenas, entradasDosEventos, resumoDoCaixa, saidasDosEventos, saldoDosEventosEm } from '../src/lib/checkins'
 import { emptyData, type Checkin, type LancamentoDeCaixa } from '../src/lib/types'
+import { checkinsDaFicha, fichaDe } from '../src/lib/fichaDaMensalidade'
 
 test('aluguel de janeiro: check-ins da V3 em dezembro (sem contar o uso do crédito) e o exemplo do dono', () => {
   const data = emptyData()
@@ -130,4 +131,17 @@ test('gasto pago com o caixa de eventos: cobre ate o saldo, o resto sai do caixa
   assert.deepEqual(r.map((x) => [x.eventos, x.eventosAcumulado, x.brindes]), [[36, 36, 60], [-36, 0, 130]])
   // o gasto inteiro continua na despesa (a reserva fica dentro do saldo): nada some nem conta duas vezes
   assert.equal(r[1].despesaTotal, 130)
+})
+
+test('check-in retroativo da mensalidade de novembro: conta no aluguel e na arena, não na ficha de dezembro', () => {
+  const data = emptyData()
+  data.checkinLocais = LOCAIS_INICIAIS
+  const v3 = data.checkinLocais[0]
+  data.mensalidadeItens = [{
+    id: 'nov', player_id: 'bia', tipo: 'checkin', date: '2026-11-20', mes: '2026-11',
+    local_id: v3.id, conta_id: null, confirmado: true, valor: null, observacao: null, created_at: '',
+  }]
+  assert.equal(checkinsNaArena(data, v3.id, '2026-11'), 1)
+  assert.equal(checkinsDaFicha(fichaDe(data, 'bia', '2026-12')), 0)
+  assert.equal(relatorioDasArenas(data, { mes: '2026-11' }, () => 'Bia').total, 1)
 })

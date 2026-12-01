@@ -29,7 +29,7 @@ import {
   valorParaRenovar,
   vencimento,
 } from '../lib/fichaDaMensalidade'
-import { dateLabel, monthLabel, plural, todayISO, uid, type ItemDaMensalidade } from '../lib/types'
+import { dateLabel, monthLabel, monthOf, plural, todayISO, uid, type ItemDaMensalidade } from '../lib/types'
 
 /*
  * 📅 A FICHA DA MENSALIDADE (dono, 07/11): a Ingryd registra o que chega pelo
@@ -84,7 +84,7 @@ export function resumoDaMensalidade(f: ReturnType<typeof fichaDe>, hoje: string,
 export function useGravarNaFicha() {
   const { data, saveMensalidade, saveItemDaMensalidade } = useStore()
   return (item: ItemDaMensalidade) => {
-    if (!data.mensalidades.some((m) => m.player_id === item.player_id && m.mes === item.mes)) {
+    if (item.mes >= MES_INICIAL && !data.mensalidades.some((m) => m.player_id === item.player_id && m.mes === item.mes)) {
       saveMensalidade({ id: idDaFicha(item.player_id, item.mes), player_id: item.player_id, mes: item.mes, ...MENSALIDADE_PADRAO, created_at: new Date().toISOString() })
     }
     saveItemDaMensalidade(item)
@@ -159,14 +159,18 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
       return
     }
     setNovo(null)
-    if (item.mes !== mes) setMes(item.mes)
-    onToast(item.tipo === 'checkin' ? `Check-in na mensalidade de ${monthLabel(item.mes)}` : `${formatarReais(item.valor ?? 0)} na mensalidade de ${monthLabel(item.mes)}`)
+    if (item.mes !== mes && item.mes >= MES_INICIAL) setMes(item.mes)
+    onToast(item.tipo === 'checkin' && item.mes < MES_INICIAL ? `Check-in de ${monthLabel(item.mes).toLowerCase()} (só para a arena)` : item.tipo === 'checkin' ? `Check-in na mensalidade de ${monthLabel(item.mes)}` : `${formatarReais(item.valor ?? 0)} na mensalidade de ${monthLabel(item.mes)}`)
   }
 
   const devendoAntes = divida.porMes.filter((x) => x.mes < mes).reduce((t, x) => t + x.falta, 0)
   const s = situacaoDaFicha(f, hoje, devendoAntes)
   const situacao = { t: s.t[0].toUpperCase() + s.t.slice(1), c: s.c }
   const pct = Math.min(100, Math.round((valorDaFicha(f) / f.valor_cheio) * 100))
+  // os check-ins da mensalidade antiga (so arena) aparecem na primeira ficha, para dar para apagar
+  const itensNaTela = mes === MES_INICIAL
+    ? [...f.itens, ...data.mensalidadeItens.filter((i) => i.player_id === playerId && i.tipo === 'checkin' && i.mes < MES_INICIAL)]
+    : f.itens
 
   return (
     <Modal title={`📅 Mensalidade · ${nameOf(playerId)}`} onClose={onClose}>
@@ -237,15 +241,15 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
         </p>
       )}
 
-      {f.itens.length > 0 && (
+      {itensNaTela.length > 0 && (
         <div className="stack" style={{ gap: 6, marginBottom: 12 }}>
-          {[...f.itens].sort((a, b) => a.date.localeCompare(b.date)).map((i) => (
+          {[...itensNaTela].sort((a, b) => a.date.localeCompare(b.date)).map((i) => (
             <div key={i.id} className="row ficha-item" style={{ gap: 8 }}>
               <span aria-hidden="true">{i.tipo === 'checkin' ? '✅' : i.tipo === 'dinheiro' ? '💸' : '➖'}</span>
               <span className="grow">
                 <strong>{dateLabel(i.date).slice(0, 5)}</strong>{' '}
                 {i.tipo === 'checkin'
-                  ? <>check-in {data.checkinLocais.find((l) => l.id === i.local_id)?.nome ?? 'sem arena'} · <span className="muted">{tituloDaConta(i)}</span></>
+                  ? <>check-in {data.checkinLocais.find((l) => l.id === i.local_id)?.nome ?? 'sem arena'} · <span className="muted">{tituloDaConta(i)}{i.mes < MES_INICIAL ? ` · de ${monthLabel(i.mes).toLowerCase()}, só arena` : ''}</span></>
                   : <>{i.tipo === 'dinheiro' ? 'Pix' : 'abatimento'} {formatarReais(i.valor ?? 0)}{i.observacao ? <span className="muted"> · {i.observacao}</span> : null}</>}
               </span>
               {i.id.startsWith('credito-na-divida:') || i.id.endsWith(':resto') ? null : <button
@@ -296,7 +300,11 @@ function NovoCheckin({ playerId, onCancelar, onGravar }: { playerId: string; onC
   const [contaId, setContaId] = useState<string | null>(null)
   const conta = contas.find((c) => (contaId === null ? c.principal : c.id === contaId)) ?? principal
   const [localId, setLocalId] = useState<string | null>(conta?.local_padrao_id ?? locais[0]?.id ?? null)
-  const mes = mesSugeridoDoCheckin(data, playerId, date)
+  // CHECK-IN DE ANTES DA REGRA NOVA (Ingryd, 01/12): o retroativo que pagou a mensalidade antiga (novembro) conta so
+  // para a arena (cota, relatorio, aluguel); gravado no mes dele, que a ficha ignora (< MES_INICIAL)
+  const [daAntiga, setDaAntiga] = useState(false)
+  const antiga = !!date && monthOf(date) < MES_INICIAL
+  const mes = antiga && daAntiga ? monthOf(date) : mesSugeridoDoCheckin(data, playerId, date)
   // 1 check-in por dia por conta: o mesmo dia de novo e engano quase sempre
   const repetido = data.mensalidadeItens.some((i) => i.tipo === 'checkin' && i.player_id === playerId && i.date === date && i.conta_id === contaId)
 
@@ -324,7 +332,15 @@ function NovoCheckin({ playerId, onCancelar, onGravar }: { playerId: string; onC
           ))}
         </div>
       </div>
-      <span className="hint">Vai para a mensalidade de <strong>{monthLabel(mes)}</strong>.</span>
+      {antiga && (
+        <label className="row" style={{ gap: 8 }}>
+          <input type="checkbox" checked={daAntiga} onChange={(e) => setDaAntiga(e.target.checked)} />
+          <span>Era da mensalidade de {monthLabel(monthOf(date)).toLowerCase()} (conta só para a arena e o aluguel)</span>
+        </label>
+      )}
+      <span className="hint">
+        {mes < MES_INICIAL ? <>Não entra em nenhuma ficha: só na cota, no relatório da arena e no aluguel.</> : <>Vai para a mensalidade de <strong>{monthLabel(mes)}</strong>.</>}
+      </span>
       {repetido && <span className="hint aviso">⚠️ Esta conta já tem um check-in da mensalidade neste dia.</span>}
       <div className="row" style={{ gap: 8 }}>
         <button className="btn ghost grow" onClick={onCancelar}>Cancelar</button>
