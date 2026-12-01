@@ -808,7 +808,8 @@ masculino e o misto descrevem esse código parado.
 - **Dois Excels** (dono, 18/11): o **completo** (Caixa, "o seu controle", com todo o financeiro) e o **da arena** (Financeiro › Arenas, `planilhasDasArenas(rel, data, meses)`): escolhe uma ou mais arenas, um arquivo com uma aba por arena; check-ins com "Sim"/"Pendente" e o total de pendentes; na V3, os aluguéis com valor cobrado, desconto, check-ins abatidos (de qual mês), abatido em R$, Pix e "Confere" contra os check-ins da lista. **Nada do financeiro da organização** (o check-in que pagou dívida sai "fora do play"). Aluguel só entra com `valor_cobrado` e na arena com "V3" no nome (o caixa não guarda a arena).
 - **Excel**: aba Mensalidades e o Pix no Resumo pelo mês do Pix (`exportarCheckins.ts`). Aba **Acertos** (18/11): cada mexida no saldo fora de um play, inclusive a dívida paga com check-in (arena, titular, "Check-in de crédito de DD/MM") e os acertos calculados (`acertosDe`); Pagamentos tem "Aluguel: desconto (%)". O relatório das arenas lista também a dívida paga com check-in de crédito. **Aluguel da V3**
   (`src/lib/aluguel.ts`, só cálculo, sem tela): 5% do plano mensal → caixa de eventos; R$ 25 por check-in na V3
-  no mês anterior (`checkinsNaArena`: o **uso** de um check-in de crédito não conta de novo).
+  no mês anterior (`checkinsNaArena`: o **uso** de um check-in de crédito não conta de novo; somam as arenas da mesma
+  afiliação, a V3 abate também os da Itaparica, Ingryd 01/12).
 - Juntar cadastros leva fichas e itens (`juntar_mensalidades` no 34, atômico).
 - **Renovar com check-in faltando** (dono, 18/11; `pendenteDaAnterior`, `idDaFaltaPassada` em `fichaDaMensalidade.ts`):
   o ➕ Pix de um mês com check-ins faltando no anterior (prazo ainda aberto) pergunta "Renovar e passar falta para

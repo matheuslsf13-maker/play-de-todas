@@ -1657,7 +1657,7 @@ function SecaoCaixa({ mes, podeEditar, onToast, comCaixinha = false }: { mes: st
                       )}
                       {planoMensal ? (
                         <div>
-                          Crédito: {plural(checkinsAbatidos, 'check-in', 'check-ins')} na {v3?.nome ?? 'V3'} em {nomeDoMes(mesDosCheckins)}
+                          Crédito: {plural(checkinsAbatidos, 'check-in', 'check-ins')} na {[v3, ...(v3 ? arenasAfiliadas(v3, data.checkinLocais) : [])].map((l) => l?.nome ?? 'V3').join(' + ')} em {nomeDoMes(mesDosCheckins)}
                           {origemDosCheckins && checkinsAbatidos > 0 && ` (${origemDosCheckins.dePlay} dos plays + ${origemDosCheckins.daMensalidade} das mensalidades)`} × {formatarReais(25)} ={' '}
                           {formatarReais(aluguel.credito)}
                         </div>
