@@ -2134,6 +2134,8 @@ details[open] > .lista-resumo { margin-bottom: 10px; }
 .ficha-barra { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
 .ficha-barra > span { display: block; height: 100%; background: linear-gradient(90deg, var(--pink), var(--verde)); border-radius: inherit; }
 .ficha-item { padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
+.ficha-antigos { margin: 0 0 12px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.ficha-antigos > summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--muted); }
 
 /* aluguel da V3: a conta na hora (D47) */
 .conta-aluguel { display: grid; gap: 3px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }

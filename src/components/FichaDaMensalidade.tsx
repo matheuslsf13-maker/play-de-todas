@@ -167,10 +167,41 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
   const s = situacaoDaFicha(f, hoje, devendoAntes)
   const situacao = { t: s.t[0].toUpperCase() + s.t.slice(1), c: s.c }
   const pct = Math.min(100, Math.round((valorDaFicha(f) / f.valor_cheio) * 100))
-  // os check-ins da mensalidade antiga (so arena) aparecem na primeira ficha, para dar para apagar
-  const itensNaTela = mes === MES_INICIAL
-    ? [...f.itens, ...data.mensalidadeItens.filter((i) => i.player_id === playerId && i.tipo === 'checkin' && i.mes < MES_INICIAL)]
-    : f.itens
+  // os check-ins da mensalidade antiga (so arena) ficam na primeira ficha, para dar para apagar, mas recolhidos
+  // (Ingryd, 02/12: a lista de novembro escondia os check-ins da mensalidade de agora)
+  const antigos = mes === MES_INICIAL
+    ? data.mensalidadeItens.filter((i) => i.player_id === playerId && i.tipo === 'checkin' && i.mes < MES_INICIAL)
+    : []
+  const porData = (lista: typeof f.itens) => [...lista].sort((a, b) => a.date.localeCompare(b.date))
+
+  const linha = (i: (typeof f.itens)[number]) => (
+    <div key={i.id} className="row ficha-item" style={{ gap: 8 }}>
+      <span aria-hidden="true">{i.tipo === 'checkin' ? '✅' : i.tipo === 'dinheiro' ? '💸' : '➖'}</span>
+      <span className="grow">
+        <strong>{dateLabel(i.date).slice(0, 5)}</strong>{' '}
+        {i.tipo === 'checkin'
+          ? <>check-in {data.checkinLocais.find((l) => l.id === i.local_id)?.nome ?? 'sem arena'} · <span className="muted">{tituloDaConta(i)}</span></>
+          : <>{i.tipo === 'dinheiro' ? 'Pix' : 'abatimento'} {formatarReais(i.valor ?? 0)}{i.observacao ? <span className="muted"> · {i.observacao}</span> : null}</>}
+      </span>
+      {i.id.startsWith('credito-na-divida:') || i.id.endsWith(':resto') ? null : <button
+        className="btn ghost sm"
+        aria-label="Apagar"
+        onClick={() => {
+          if (!confirm('Apagar este registro da mensalidade?')) return
+          try {
+            deleteItemDaMensalidade(i.id)
+            // apagar o abatimento da renovacao devolve o credito que ela gastou (o acerto negativo nasceu junto)
+            if (i.tipo === 'abatimento' && i.observacao === 'crédito usado na renovação') deleteAcerto(`renovacao-credito:${playerId}:${i.mes}`)
+            onToast('Registro apagado')
+          } catch (e) {
+            onToast(e instanceof Error ? e.message : 'Não deu para apagar.')
+          }
+        }}
+      >
+        ✕
+      </button>}
+    </div>
+  )
 
   return (
     <Modal title={`📅 Mensalidade · ${nameOf(playerId)}`} onClose={onClose}>
@@ -241,37 +272,14 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
         </p>
       )}
 
-      {itensNaTela.length > 0 && (
-        <div className="stack" style={{ gap: 6, marginBottom: 12 }}>
-          {[...itensNaTela].sort((a, b) => a.date.localeCompare(b.date)).map((i) => (
-            <div key={i.id} className="row ficha-item" style={{ gap: 8 }}>
-              <span aria-hidden="true">{i.tipo === 'checkin' ? '✅' : i.tipo === 'dinheiro' ? '💸' : '➖'}</span>
-              <span className="grow">
-                <strong>{dateLabel(i.date).slice(0, 5)}</strong>{' '}
-                {i.tipo === 'checkin'
-                  ? <>check-in {data.checkinLocais.find((l) => l.id === i.local_id)?.nome ?? 'sem arena'} · <span className="muted">{tituloDaConta(i)}{i.mes < MES_INICIAL ? ` · de ${monthLabel(i.mes).toLowerCase()}, só arena` : ''}</span></>
-                  : <>{i.tipo === 'dinheiro' ? 'Pix' : 'abatimento'} {formatarReais(i.valor ?? 0)}{i.observacao ? <span className="muted"> · {i.observacao}</span> : null}</>}
-              </span>
-              {i.id.startsWith('credito-na-divida:') || i.id.endsWith(':resto') ? null : <button
-                className="btn ghost sm"
-                aria-label="Apagar"
-                onClick={() => {
-                  if (!confirm('Apagar este registro da mensalidade?')) return
-                  try {
-                    deleteItemDaMensalidade(i.id)
-                    // apagar o abatimento da renovacao devolve o credito que ela gastou (o acerto negativo nasceu junto)
-                    if (i.tipo === 'abatimento' && i.observacao === 'crédito usado na renovação') deleteAcerto(`renovacao-credito:${playerId}:${i.mes}`)
-                    onToast('Registro apagado')
-                  } catch (e) {
-                    onToast(e instanceof Error ? e.message : 'Não deu para apagar.')
-                  }
-                }}
-              >
-                ✕
-              </button>}
-            </div>
-          ))}
-        </div>
+      {f.itens.length > 0 && (
+        <div className="stack" style={{ gap: 6, marginBottom: 12 }}>{porData(f.itens).map(linha)}</div>
+      )}
+      {antigos.length > 0 && (
+        <details className="ficha-antigos">
+          <summary>{plural(antigos.length, 'check-in', 'check-ins')} de {monthLabel(mesAnterior(MES_INICIAL)).toLowerCase()} (só arena)</summary>
+          <div className="stack" style={{ gap: 6, marginTop: 6 }}>{porData(antigos).map(linha)}</div>
+        </details>
       )}
 
       {novo === null && (
