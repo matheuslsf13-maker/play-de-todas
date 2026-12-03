@@ -167,11 +167,19 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
   const s = situacaoDaFicha(f, hoje, devendoAntes)
   const situacao = { t: s.t[0].toUpperCase() + s.t.slice(1), c: s.c }
   const pct = Math.min(100, Math.round((valorDaFicha(f) / f.valor_cheio) * 100))
-  // os check-ins da mensalidade antiga (so arena) ficam na primeira ficha, para dar para apagar, mas recolhidos
-  // (Ingryd, 02/12: a lista de novembro escondia os check-ins da mensalidade de agora)
-  const antigos = mes === MES_INICIAL
-    ? data.mensalidadeItens.filter((i) => i.player_id === playerId && i.tipo === 'checkin' && i.mes < MES_INICIAL)
-    : []
+  // A LISTA E A DO MES DO CALENDARIO (Ingryd, 02/12: a arena confere por mes; o ciclo, que vai ate o dia 5 do mes
+  // seguinte, fica so no topo). Na lista: o Pix e os abatimentos desta ficha e todo check-in dela com data neste mes
+  // (mesmo o de outra ficha). Recolhidos: os check-ins desta ficha com data fora do mes e, na primeira ficha, os da
+  // mensalidade antiga (so arena), para dar para apagar.
+  const meus = data.mensalidadeItens.filter((i) => i.player_id === playerId && i.tipo === 'checkin')
+  const doMes = [
+    ...f.itens.filter((i) => i.tipo !== 'checkin' || monthOf(i.date) === mes),
+    ...meus.filter((i) => i.mes !== mes && monthOf(i.date) === mes),
+  ]
+  const outros = [
+    ...f.itens.filter((i) => i.tipo === 'checkin' && monthOf(i.date) !== mes),
+    ...(mes === MES_INICIAL ? meus.filter((i) => i.mes < MES_INICIAL && monthOf(i.date) !== mes) : []),
+  ]
   const porData = (lista: typeof f.itens) => [...lista].sort((a, b) => a.date.localeCompare(b.date))
 
   const linha = (i: (typeof f.itens)[number]) => (
@@ -180,7 +188,7 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
       <span className="grow">
         <strong>{dateLabel(i.date).slice(0, 5)}</strong>{' '}
         {i.tipo === 'checkin'
-          ? <>check-in {data.checkinLocais.find((l) => l.id === i.local_id)?.nome ?? 'sem arena'} · <span className="muted">{tituloDaConta(i)}</span></>
+          ? <>check-in {data.checkinLocais.find((l) => l.id === i.local_id)?.nome ?? 'sem arena'} · <span className="muted">{tituloDaConta(i)}{i.mes === mes ? '' : i.mes < MES_INICIAL ? ` · de ${monthLabel(i.mes).toLowerCase()}, só arena` : ` · mensalidade de ${monthLabel(i.mes).toLowerCase()}`}</span></>
           : <>{i.tipo === 'dinheiro' ? 'Pix' : 'abatimento'} {formatarReais(i.valor ?? 0)}{i.observacao ? <span className="muted"> · {i.observacao}</span> : null}</>}
       </span>
       {i.id.startsWith('credito-na-divida:') || i.id.endsWith(':resto') ? null : <button
@@ -272,13 +280,13 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
         </p>
       )}
 
-      {f.itens.length > 0 && (
-        <div className="stack" style={{ gap: 6, marginBottom: 12 }}>{porData(f.itens).map(linha)}</div>
+      {doMes.length > 0 && (
+        <div className="stack" style={{ gap: 6, marginBottom: 12 }}>{porData(doMes).map(linha)}</div>
       )}
-      {antigos.length > 0 && (
+      {outros.length > 0 && (
         <details className="ficha-antigos">
-          <summary>{plural(antigos.length, 'check-in', 'check-ins')} de {monthLabel(mesAnterior(MES_INICIAL)).toLowerCase()} (só arena)</summary>
-          <div className="stack" style={{ gap: 6, marginTop: 6 }}>{porData(antigos).map(linha)}</div>
+          <summary>{plural(outros.length, 'check-in', 'check-ins')} de outros meses</summary>
+          <div className="stack" style={{ gap: 6, marginTop: 6 }}>{porData(outros).map(linha)}</div>
         </details>
       )}
 
