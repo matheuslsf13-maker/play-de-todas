@@ -41,6 +41,7 @@ import {
   AVISO_DAS_MENSALISTAS,
   AVISO_DE_SUPLENTE,
   mensalistasDeFora,
+  mensalistasQueFaltam,
   type Lista,
   type NomeNaLista,
 } from '../src/lib/listaDePresenca'
@@ -232,6 +233,22 @@ test('preIncluidas: quem renovou primeiro vem primeiro (dono, 18/11)', () => {
   })
   d.mensalidadeItens = [pix('tarde', '2026-12-04'), pix('cedo', '2026-11-25'), pix('meio', '2026-12-01')]
   assert.deepEqual(preIncluidas(d, '2026-12-08'), ['cedo', 'meio', 'tarde'])
+})
+
+test('mensalistasQueFaltam: renovou depois de a lista criada entra; quem saiu nao volta; play montado nao mexe (04/12)', () => {
+  const d = emptyData()
+  d.players = ['wan', 'saiu', 'dentro'].map((id) => jogadora(id, { categoria: 'mensalista' }))
+  d.mensalidadeItens = d.players.map((p) => ({
+    id: `p-${p.id}`, player_id: p.id, mes: '2026-12', tipo: 'dinheiro' as const, date: '2026-12-04', valor: 80,
+    conta_id: null, local_id: null, confirmado: true, observacao: null, created_at: '2026-12-04',
+  }))
+  const lista = { ...LISTA, play_em: '2026-12-07T23:00:00.000Z' }
+  const nomes = [
+    nome(1, { player_id: 'dentro', origem: 'mensalista', garantida: true }),
+    nome(2, { player_id: 'saiu', saiu_em: '2026-12-04T15:00:00.000Z' }),
+  ]
+  assert.deepEqual(mensalistasQueFaltam(d, lista, nomes), ['wan'])
+  assert.deepEqual(mensalistasQueFaltam(d, { ...lista, session_id: 's1' }, nomes), [])
 })
 
 test('ordemParaGarantir: logo depois da ultima garantida', () => {

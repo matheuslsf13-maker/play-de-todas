@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Modal } from './ui'
 import { useStore } from '../lib/store'
@@ -10,7 +10,7 @@ import { useGravarNaFicha } from './FichaDaMensalidade'
 import { avisosDoBanco } from '../data/supabaseRepo'
 import { monthLabel, monthOf, plural } from '../lib/types'
 import { checkinsDaFicha, comecaNoMesSeguinte, dividaDaMensalidade, fichaDe, proximoMes } from '../lib/fichaDaMensalidade'
-import { dividir, type Lista, type NomeNaLista } from '../lib/listaDePresenca'
+import { dividir, mensalistasQueFaltam, ordemParaGarantir, type Lista, type NomeNaLista } from '../lib/listaDePresenca'
 import { useVagaDeMensalista } from './VagaDeMensalista'
 import type { Acerto, CheckinDia, CheckinModo, ItemDaMensalidade } from '../lib/types'
 
@@ -29,6 +29,34 @@ export function useDiaDaLista(lista: Lista | null | undefined, nomes: NomeNaList
     if (plano.dia) saveCheckinDia(plano.dia)
     for (const c of plano.gravar) saveCheckin(c)
     for (const id of plano.apagar) deleteCheckin(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave])
+}
+
+/**
+ * A mensalista que renovou depois de a lista ser criada entra garantida sozinha (`mensalistasQueFaltam`), onde a
+ * organizadora ve a lista. Uma tentativa por atleta e lista; o indice unico do banco barra o segundo celular.
+ */
+export function useMensalistasNaLista(lista: Lista | null | undefined, nomes: NomeNaLista[] | undefined, recarregar?: () => Promise<void>) {
+  const { data, repo, canEdit, atualizado, playerById } = useStore()
+  const tentou = useRef(new Set<string>())
+  const ativo = !!lista && !!nomes && canEdit && atualizado && LIGA.id === 'feminino'
+  const faltam = ativo ? mensalistasQueFaltam(data, lista!, nomes!).filter((id) => !tentou.current.has(`${lista!.id}:${id}`)) : []
+  const chave = faltam.join(',')
+  useEffect(() => {
+    if (!faltam.length) return
+    void (async () => {
+      let atuais = nomes!
+      for (const id of faltam) {
+        tentou.current.add(`${lista!.id}:${id}`)
+        const novo = { lista_id: lista!.id, nome: playerById(id)?.name ?? id, player_id: id, origem: 'mensalista' as const, garantida: true, ordem: ordemParaGarantir(atuais) }
+        try {
+          await repo.incluirNaLista([novo])
+          atuais = [...atuais, { ...novo, id: `novo:${id}`, chegada: Number.MAX_SAFE_INTEGER, saiu_em: null } as NomeNaLista]
+        } catch { /* outro celular ja colocou (indice unico) */ }
+      }
+      await recarregar?.()
+    })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave])
 }
