@@ -474,6 +474,17 @@ export function mensalistasDeFora(data: AppData, dataDoPlay: string): { id: stri
 }
 
 /**
+ * Mensalista que ficou em dia DEPOIS de a lista ser criada (renovou na ficha, 04/12: a Wanessa pagou as 10h e a
+ * lista era das 9h26): entra garantida sozinha, como na criacao. So quem nunca esteve na lista (quem saiu, saiu)
+ * e so antes do play montado.
+ */
+export function mensalistasQueFaltam(data: AppData, lista: Lista, nomes: NomeNaLista[]): string[] {
+  if (lista.session_id) return []
+  const ja = new Set(nomes.flatMap((n) => (n.player_id ? [n.player_id] : [])))
+  return preIncluidas(data, dataDoPlay(lista)).filter((id) => !ja.has(id))
+}
+
+/**
  * Ao tirar este nome a organizadora responde "avisou com 24h?": pre-incluida,
  * ou mensalista em dia para este play. A que nao renovou entrou como avulsa.
  */
