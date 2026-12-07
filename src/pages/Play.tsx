@@ -765,7 +765,7 @@ function NewPlay({
   onCreated: (id: string) => void
   onToast: (m: string) => void
 }) {
-  const { data, saveSession, saveMatches, savePlayer, playerById, nameOf, replaceSessionMatches, saveCheckinDia, saveCheckin } = useStore()
+  const { data, atualizado, saveSession, saveMatches, savePlayer, playerById, nameOf, replaceSessionMatches, saveCheckinDia, saveCheckin } = useStore()
   /**
    * RECONFIGURAR: o preset e o proprio play (tem id). Salvar regrava ESTE play
    * em vez de criar outro, entao o dia dos check-ins e a lista (ligados pelo id),
@@ -1205,6 +1205,18 @@ function NewPlay({
     aplicarLista(daLista)
   }, [daLista])
 
+  // a lista e aplicada com o que o aparelho tem (o cache pode ser de dias atras, sem as renovacoes do mes): quando
+  // o banco responde, quem ja estava em dia sai do aviso e entra no play (Ingryd, 07/12: no computador as 13
+  // mensalistas pagas apareciam como "não pagaram")
+  useEffect(() => {
+    if (!atualizado) return
+    const emDia = barradas.filter((id) => {
+      const p = data.players.find((x) => x.id === id)
+      return !!p && liberada(p)
+    })
+    if (emDia.length > 0) liberarComoPendencia(emDia)
+  }, [atualizado, data, barradas])
+
   /** "Todas" tambem respeita o cadastro: entra quem esta liberada. */
   function selecionarTodas() {
     // pausada (vai ficar um tempo fora) nao entra no "Todas": tocar nela pergunta
@@ -1403,13 +1415,23 @@ function NewPlay({
 
         {barradas.length > 0 && (
           <div className="banner warn" style={{ marginTop: 10 }}>
-            <strong>
-              {barradas.length === 1
-                ? '1 da lista ainda não pagou'
-                : `${barradas.length} da lista ainda não pagaram`}
-            </strong>{' '}
-            — sem pagamento confirmado. Toque no nome para confirmar o pagamento ou trocar a categoria, ou libere e o
-            pagamento fica pendente no Financeiro.
+            {!atualizado ? (
+              // sem a resposta do banco nao da para acusar ninguem de nao ter pago
+              <>
+                <strong>Conferindo os pagamentos de {plural(barradas.length, 'atleta', 'atletas')} da lista…</strong> — os
+                dados do banco ainda não chegaram neste aparelho.
+              </>
+            ) : (
+              <>
+                <strong>
+                  {barradas.length === 1
+                    ? '1 da lista ainda não pagou'
+                    : `${barradas.length} da lista ainda não pagaram`}
+                </strong>{' '}
+                — sem pagamento confirmado. Toque no nome para confirmar o pagamento ou trocar a categoria, ou libere e o
+                pagamento fica pendente no Financeiro.
+              </>
+            )}
             <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
               {barradas.map((id) => {
                 const p = data.players.find((x) => x.id === id)
