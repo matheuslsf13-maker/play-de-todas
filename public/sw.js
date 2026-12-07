@@ -51,6 +51,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return // Supabase e fontes: sempre rede
+  if (url.searchParams.has('versao')) return // o app conferindo se ha versao nova: sempre rede, sem guardar
   // o app masculino mora em /masculino/ e tem o proprio service worker:
   // o do feminino (escopo /) nao se mete nas paginas dele
   if (url.pathname.includes('/masculino/') && !self.location.pathname.includes('/masculino/')) return

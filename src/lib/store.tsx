@@ -35,6 +35,13 @@ import { emptyData, uid } from './types'
 
 export type SyncState = 'saved' | 'saving' | 'pending'
 
+/**
+ * O APP SO GRAVA SOZINHO COM O BANCO LIDO AGORA (Ingryd, 07/12): uma aba que dormiu dias acorda com os dados de quando
+ * leu o banco, e `atualizado` (ja leu nesta abertura) nao basta. Vale a leitura de menos de 1 minuto (voltar para a
+ * aba ja recarrega). Regra automatica nova que grava = passar por aqui.
+ */
+export const dadosFrescos = (carregadoEm: number) => Date.now() - carregadoEm < 60_000
+
 type Ctx = {
   data: AppData
   loading: boolean

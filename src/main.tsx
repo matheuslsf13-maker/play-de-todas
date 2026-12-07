@@ -19,6 +19,25 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
       { scope: import.meta.env.BASE_URL },
     )
   })
+  /*
+   * VERSAO NOVA PUBLICADA -> a aba que volta a ser usada recarrega (07/12): uma aba aberta ha dias seguia rodando o
+   * codigo antigo, ate o conserto ja publicado. Ao voltar para a tela (no maximo 1 vez a cada 5 min), compara o
+   * script do index.html da rede com o desta pagina. A fila de escritas fica no aparelho e sobrevive ao recarregar.
+   */
+  let conferiuEm = Date.now()
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || Date.now() - conferiuEm < 5 * 60_000) return
+    conferiuEm = Date.now()
+    const meu = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute('src')
+    if (!meu) return
+    // `?versao=`: o service worker deixa passar direto para a rede (sem cache)
+    fetch(`${import.meta.env.BASE_URL}?versao=${conferiuEm}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((html) => {
+        if (html.includes('type="module"') && !html.includes(meu)) location.reload()
+      })
+      .catch(() => {}) // sem sinal: fica a versao que esta
+  })
 }
 
 /*
