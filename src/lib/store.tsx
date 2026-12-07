@@ -40,6 +40,8 @@ type Ctx = {
   loading: boolean
   /** Ja leu o banco nesta abertura (o cache pode estar velho): so entao o app grava sozinho (dia da lista). */
   atualizado: boolean
+  /** Quando o banco foi lido pela ultima vez (ms; 0 = nunca nesta abertura). */
+  carregadoEm: number
   error: string | null
   online: boolean
   canEdit: boolean
@@ -110,6 +112,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(cached === null)
   const [error, setError] = useState<string | null>(null)
   const [atualizado, setAtualizado] = useState(false)
+  const [carregadoEm, setCarregadoEm] = useState(0)
   const [userEmail, setUserEmail] = useState<string | null>(null)
   const [queue, setQueue] = useState<WriteOp[]>(() => (hasSupabase ? loadQueue() : []))
   const [syncing, setSyncing] = useState(false)
@@ -135,6 +138,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (repo.kind === 'supabase') saveCache(d)
       setError(null)
       setAtualizado(true)
+      setCarregadoEm(Date.now())
     } catch (e) {
       setError(messageOf(e))
     } finally {
@@ -287,6 +291,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       data,
       loading,
       atualizado,
+      carregadoEm,
       error,
       repo,
       online: repo.kind === 'supabase',
@@ -388,7 +393,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       },
       duquesas,
     }
-  }, [data, loading, atualizado, error, repo, userEmail, reload, push, queue.length, syncing, duquesas])
+  }, [data, loading, atualizado, carregadoEm, error, repo, userEmail, reload, push, queue.length, syncing, duquesas])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
