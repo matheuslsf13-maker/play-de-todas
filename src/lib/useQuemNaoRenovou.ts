@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { LIGA } from '../liga'
-import { useStore } from './store'
+import { dadosFrescos, useStore } from './store'
 import { naoRenovaram } from './vagasDeMensalista'
 
 /**
@@ -15,7 +15,7 @@ export function useQuemNaoRenovou() {
   const { data, canEdit, carregadoEm, savePlayer } = useStore()
   const feitas = useRef(new Set<string>())
   useEffect(() => {
-    if (LIGA.id !== 'feminino' || !canEdit || Date.now() - carregadoEm > 60_000) return
+    if (LIGA.id !== 'feminino' || !canEdit || !dadosFrescos(carregadoEm)) return
     for (const p of naoRenovaram(data)) {
       if (feitas.current.has(p.id)) continue
       feitas.current.add(p.id)

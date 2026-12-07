@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Modal } from './ui'
-import { useStore } from '../lib/store'
+import { dadosFrescos, useStore } from '../lib/store'
 import { LIGA } from '../liga'
 import { lancamentoPendente, pendentesDaLista, contaInicial, contaNoPlay, gravadosDaDivida, idDoLancamento, pagarDividas, origemDoSaldo, saldoDepois, devidoNoModo, pagoAvulsoDaLista, diaDaLista, diaJaExiste, palpiteDaLista, prepararPagamento, retrato, tipoNaLista, valorInicial, type ContaDoCheckin, type RetratoPagamento } from '../lib/pagamentoNaLista'
 import { checkinJaFeito, creditoDisponivel, creditosDeCheckin, disponibilidade, formatarReais, lerValor, livresNoLocal, nomeDoTitular, rotuloDoTipo, saldoAntesDe } from '../lib/checkins'
@@ -20,8 +20,8 @@ import type { Acerto, CheckinDia, CheckinModo, ItemDaMensalidade } from '../lib/
  * shortcut: so sincroniza com a lista aberta num aparelho logado; quem entra pelo link com ninguem olhando entra no dia na proxima vez que a organizadora abrir o app.
  */
 export function useDiaDaLista(lista: Lista | null | undefined, nomes: NomeNaLista[] | undefined) {
-  const { data, canEdit, atualizado, saveCheckinDia, saveCheckin, deleteCheckin } = useStore()
-  const ativo = !!lista && !!nomes && canEdit && atualizado && LIGA.id === 'feminino'
+  const { data, canEdit, carregadoEm, saveCheckinDia, saveCheckin, deleteCheckin } = useStore()
+  const ativo = !!lista && !!nomes && canEdit && dadosFrescos(carregadoEm) && LIGA.id === 'feminino'
   const plano = ativo ? pendentesDaLista(data, lista!, dividir(lista!, nomes!).titulares) : null
   const chave = plano ? `${plano.dia?.id ?? ''}|${plano.gravar.map((c) => c.id).join(',')}|${plano.apagar.join(',')}` : ''
   useEffect(() => {
@@ -38,9 +38,9 @@ export function useDiaDaLista(lista: Lista | null | undefined, nomes: NomeNaList
  * organizadora ve a lista. Uma tentativa por atleta e lista; o indice unico do banco barra o segundo celular.
  */
 export function useMensalistasNaLista(lista: Lista | null | undefined, nomes: NomeNaLista[] | undefined, recarregar?: () => Promise<void>) {
-  const { data, repo, canEdit, atualizado, playerById } = useStore()
+  const { data, repo, canEdit, carregadoEm, playerById } = useStore()
   const tentou = useRef(new Set<string>())
-  const ativo = !!lista && !!nomes && canEdit && atualizado && LIGA.id === 'feminino'
+  const ativo = !!lista && !!nomes && canEdit && dadosFrescos(carregadoEm) && LIGA.id === 'feminino'
   const faltam = ativo ? mensalistasQueFaltam(data, lista!, nomes!).filter((id) => !tentou.current.has(`${lista!.id}:${id}`)) : []
   const chave = faltam.join(',')
   useEffect(() => {
