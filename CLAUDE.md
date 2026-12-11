@@ -826,8 +826,9 @@ masculino e o misto descrevem esse código parado.
 - **O pagamento não trava o play; a lista enche o dia** (dono, 19/11; `pendentesDaLista`, `lancamentoPendente`, `naoPago` em
   `pagamentoNaLista.ts`, `useDiaDaLista` em `PagamentoNaLista.tsx`): a 1ª avulsa (ou mensalista atrasada) nas confirmadas cria o
   dia de cobrança e cada uma entra **pendente** (id do 💰, integral, sem pagamento: com check-in gastaria cota e iria para o Excel
-  da arena). Só mensalistas = nenhum dia. Quem sai das confirmadas sai do dia se não pagou nada; a avulsa com o "pago" de Meninas
-  não entra (pagou por fora). Roda onde a organizadora vê a lista (página e cartão da tela inicial), logada, **só depois da 1ª
+  da arena). Só mensalistas = nenhum dia. Quem sai das confirmadas sai do dia se não pagou nada. O "pago" de Meninas
+  (`pago_avulso`) **não conta** aqui, no Novo Play nem no Entra / sai (11/12): só o 💰 marca, e o que sobrou de um play em que ela
+  não veio virava um 2º crédito (Aline e Gabi jogaram em 07/12 sem lançamento e o saldo continuou). Roda onde a organizadora vê a lista (página e cartão da tela inicial), logada, **só depois da 1ª
   carga do banco** (`atualizado` na store: o cache pode estar velho) e só antes do play montado. No Novo Play o aviso de quem não
   pagou só informa: "Liberar todas e anotar o pagamento como pendência" (e "⏳ Escalar e anotar…" na janela da atleta); ao criar,
   as liberadas sem pagar entram pendentes no dia do play (`pendentesNoDia`, o dia solto da data passa a ser do play). O 💰 tem

@@ -1182,9 +1182,10 @@ function NewPlay({
   /** Quem entrou no play sem pagar vai para o dia do play como pendente (sem pagamento = "não pago"). */
   function pendentesNoDia(sessionId: string, date: string, ids: string[]) {
     if (LIGA.id !== 'feminino') return
+    // o "pago" de Meninas nao e dinheiro: quem pagou pelo 💰 ja tem lancamento no dia e o pendentesNoPlay pula (07/12)
     const devendo = ids.filter((id) => {
       const p = data.players.find((x) => x.id === id)
-      return !!p && !liberada(p)
+      return !!p && !liberada({ ...p, pago_avulso: false })
     })
     if (devendo.length === 0) return
     try {
@@ -3394,7 +3395,7 @@ function PlayDetail({
   /** Quem entra pelo Entra / sai sem pagamento confirmado vai para o dia do play como "não pago" (dono, 19/11). */
   function anotarPendente(entraId: string | null, substitui: string | null = null) {
     const p = entraId ? data.players.find((x) => x.id === entraId) : undefined
-    if (LIGA.id !== 'feminino' || !p || situacaoDoAtleta(p, data, session.date).liberado) return
+    if (LIGA.id !== 'feminino' || !p || situacaoDoAtleta({ ...p, pago_avulso: false }, data, session.date).liberado) return
     try {
       const r = pendentesNoPlay(data, session.id, session.date, [p.id], substitui)
       if (r.dia) saveCheckinDia(r.dia)

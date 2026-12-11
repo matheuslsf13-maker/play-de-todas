@@ -22,9 +22,23 @@ const aplicar = (d: AppData, r: ReturnType<typeof pendentesDaLista>) => {
   d.checkins = d.checkins.filter((c) => !r.apagar.includes(c.id))
 }
 
-test('só isenta (ou paga por fora): nenhum dia', () => {
-  const r = pendentesDaLista(cenario(), lista, [{ player_id: 'isa' }, { player_id: 'paga' }, { player_id: null }])
+test('só isenta (ou sem cadastro): nenhum dia', () => {
+  const r = pendentesDaLista(cenario(), lista, [{ player_id: 'isa' }, { player_id: null }])
   assert.deepEqual(r, { dia: null, gravar: [], apagar: [] })
+})
+
+test('o "pago" que sobrou de um play em que ela não veio não vale de novo: o crédito do Financeiro paga (07/12)', () => {
+  const d = cenario()
+  // pagou R$ 50 pelo 💰 num play antigo e não veio: crédito de 50 no Financeiro, e o "pago" de Meninas ficou marcado
+  d.checkinDias.push({ id: 'antigo', date: '2026-11-16', session_id: 'velho', titulo: null, valor_cheio: 50, valor_com_checkin: 25, created_at: '' })
+  const velho = prepararPagamento(d, d.checkinDias[0], 'paga', 'integral', 50)
+  d.checkins.push({ ...velho.checkin, compareceu: false })
+  d.checkinPagamentos.push(velho.pagamento)
+  assert.equal(saldoDaAtleta(d, 'paga').saldo, 50)
+  const r = pendentesDaLista(d, lista, [{ player_id: 'paga' }])
+  assert.equal(r.gravar.length, 1)
+  aplicar(d, r)
+  assert.equal(saldoDaAtleta(d, 'paga').saldo, 0)
 })
 
 test('lista velha (sem session_id) com o play da data já criado: não cria 2º dia (23/11)', () => {
