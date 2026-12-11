@@ -4,7 +4,7 @@ import { HistoricoFinanceiro } from './HistoricoFinanceiro'
 import { CheckinsParaPagar, problemasDosCheckins, type CheckinParaPagar } from './CheckinsParaPagar'
 import { useStore } from '../lib/store'
 import { categoriaDe } from '../lib/mensalidade'
-import { contasDaAtleta, creditoDisponivel, formatarReais, lerValor, nomeDoTitular } from '../lib/checkins'
+import { centavos, checkinJaFeito, contasDaAtleta, creditoDisponivel, formatarReais, lerValor, nomeDoTitular } from '../lib/checkins'
 import {
   checkinsDaFicha,
   contaDaRenovacao,
@@ -305,8 +305,8 @@ function NovoCheckin({ playerId, onCancelar, onGravar }: { playerId: string; onC
   const [daAntiga, setDaAntiga] = useState(false)
   const antiga = !!date && monthOf(date) < MES_INICIAL
   const mes = antiga && daAntiga ? monthOf(date) : mesSugeridoDoCheckin(data, playerId, date)
-  // 1 check-in por dia por conta: o mesmo dia de novo e engano quase sempre
-  const repetido = data.mensalidadeItens.some((i) => i.tipo === 'checkin' && i.player_id === playerId && i.date === date && i.conta_id === contaId)
+  // UM CHECK-IN POR CONTA POR DIA, em todo caminho (play, divida, ficha): a mesma trava do 💰 (auditoria de 11/12)
+  const usado = date ? checkinJaFeito(data, playerId, contaId, date) : null
 
   return (
     <div className="stack" style={{ gap: 10 }}>
@@ -341,12 +341,12 @@ function NovoCheckin({ playerId, onCancelar, onGravar }: { playerId: string; onC
       <span className="hint">
         {mes < MES_INICIAL ? <>Não entra em nenhuma ficha: só na cota, no relatório da arena e no aluguel.</> : <>Vai para a mensalidade de <strong>{monthLabel(mes)}</strong>.</>}
       </span>
-      {repetido && <span className="hint aviso">⚠️ Esta conta já tem um check-in da mensalidade neste dia.</span>}
+      {usado && <span className="hint aviso">⚠️ O check-in desta conta neste dia {usado.texto}.</span>}
       <div className="row" style={{ gap: 8 }}>
         <button className="btn ghost grow" onClick={onCancelar}>Cancelar</button>
         <button
           className="btn grow"
-          disabled={!date || !localId}
+          disabled={!date || !localId || !!usado}
           onClick={() =>
             onGravar({ id: uid(), player_id: playerId, mes, tipo: 'checkin', date, valor: null, conta_id: contaId, local_id: localId, confirmado: true, observacao: null, created_at: new Date().toISOString() })
           }
@@ -391,12 +391,24 @@ function NovoPix({ playerId, mes, sugestao, novoItem, onCancelar, onGravar }: {
   const problemas = escolha === 'quitar' && como === 'checkins' ? problemasDosCheckins(data, playerId, checkins) : []
   const comCheckins = { ...data, mensalidadeItens: [...data.mensalidadeItens, ...itensDeCheckin] }
   // quem deve: o Pix quita a divida primeiro (dono, 07/11); no "quitar primeiro", tambem a falta da anterior
-  const partes = valor && valor > 0 && date ? dividirPix(comCheckins, playerId, mes, valor, date, escolha === 'quitar') : []
+  const divididas = valor && valor > 0 && date ? dividirPix(comCheckins, playerId, mes, valor, date, escolha === 'quitar') : []
   const valorDoPix = (falta: number) => String(Math.max(0, sugestao) + Math.max(0, Math.round(falta * 100) / 100))
+  // passar a falta: a anterior fecha com um abatimento; a ficha nova ganha os check-ins (calculado em fichaBruta)
+  const passadas = escolha === 'passar'
+    ? pend.map((p) => ({ ...novoItem({ mes: p.mes, tipo: 'abatimento', valor: p.falta, observacao: `falta passada para ${mesNovo}` }, date), id: idDaFaltaPassada(playerId, p.mes, mes) }))
+    : []
+  // O QUE PASSA DO QUE FALTA neste mes vai para a mensalidade seguinte (auditoria de 11/12: ficava na ficha sem
+  // valer nada, nem como credito)
+  const cabe = faltaDaFicha(fichaDe({ ...comCheckins, mensalidadeItens: [...comCheckins.mensalidadeItens, ...passadas] }, playerId, mes))
+  const doMes = divididas.filter((p) => p.mes === mes).reduce((t, p) => t + (p.valor ?? 0), 0)
+  const excesso = Math.max(0, centavos(doMes - cabe))
+  const partes = excesso > 0
+    ? [
+        ...divididas.map((p) => (p.mes === mes ? { ...p, valor: centavos((p.valor ?? 0) - excesso) } : p)).filter((p) => (p.valor ?? 0) > 0),
+        { mes: proximoMes(mes), tipo: 'dinheiro' as const, valor: excesso, observacao: `passou da mensalidade de ${monthLabel(mes).toLowerCase()}` },
+      ]
+    : divididas
   const dividido = partes.some((p) => p.mes !== mes)
-  // Pix acima do que falta nao vira credito: avisa antes de gravar
-  const doMes = partes.filter((p) => p.mes === mes).reduce((t, p) => t + (p.valor ?? 0), 0)
-  const excesso = valor && valor > 0 ? Math.max(0, Math.round((doMes - sugestao) * 100) / 100) : 0
   if (pend.length > 0 && escolha === null) {
     return (
       <div className="stack" style={{ gap: 10 }}>
@@ -414,10 +426,6 @@ function NovoPix({ playerId, mes, sugestao, novoItem, onCancelar, onGravar }: {
     )
   }
   const salvar = () => {
-    // passar a falta: a anterior fecha com um abatimento; a ficha nova ganha os check-ins (calculado em fichaBruta)
-    const passadas = escolha === 'passar'
-      ? pend.map((p) => ({ ...novoItem({ mes: p.mes, tipo: 'abatimento', valor: p.falta, observacao: `falta passada para ${mesNovo}` }, date), id: idDaFaltaPassada(playerId, p.mes, mes) }))
-      : []
     onGravar([...passadas, ...itensDeCheckin, ...partes.map((p) => novoItem(p, date))])
   }
   return (
@@ -463,10 +471,9 @@ function NovoPix({ playerId, mes, sugestao, novoItem, onCancelar, onGravar }: {
           <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </label>
       </div>
-      {excesso > 0 && <p className="hint aviso" style={{ margin: 0 }}>⚠️ Passa {formatarReais(excesso)} do que falta neste mês: esse excedente não vira crédito. Registre só o que falta (e o resto no mês seguinte).</p>}
       {dividido ? (
         <span className="hint aviso">
-          Ela deve: {partes.map((p) => `${formatarReais(p.valor ?? 0)} ${p.mes === mes ? `vão para ${monthLabel(mes).toLowerCase()}` : `quitam ${monthLabel(p.mes).toLowerCase()}`}`).join(' · ')}.
+          {partes.map((p) => `${formatarReais(p.valor ?? 0)} ${p.mes === mes ? `vão para ${monthLabel(mes).toLowerCase()}` : p.mes > mes ? `passam do que falta e vão para ${monthLabel(p.mes).toLowerCase()}` : `quitam ${monthLabel(p.mes).toLowerCase()}`}`).join(' · ')}.
         </span>
       ) : (
         <span className="hint">Mensalidade de <strong>{monthLabel(mes)}</strong>.</span>

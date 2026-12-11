@@ -142,6 +142,20 @@ export function pendentesNoPlay(data: AppData, sessionId: string, date: string, 
   return { dia: !diaJaExiste(data, achado) || dia !== achado ? dia : null, gravar }
 }
 
+/**
+ * SAIU SEM JOGAR (auditoria de 11/12): quem sai do play (Entra / sai, Reconfigurar) antes de jogar nao deve o play.
+ * A pendente sem pagamento sai do dia; o integral pago vira "nao compareceu" (o que pagou fica de credito, como em
+ * qualquer falta). Check-in ou credito ja usado fica como esta (ela pode ter feito o check-in no app): `conferir`.
+ */
+export function saiuSemJogar(data: AppData, sessionId: string, playerId: string): { apagar: string | null; naoVeio: Checkin | null; conferir: boolean } {
+  const dias = new Set(data.checkinDias.filter((d) => d.session_id === sessionId).map((d) => d.id))
+  const c = data.checkins.find((x) => dias.has(x.dia_id) && x.player_id === playerId && x.compareceu)
+  if (!c) return { apagar: null, naoVeio: null, conferir: false }
+  if (pendenteSolta(data, c)) return { apagar: c.id, naoVeio: null, conferir: false }
+  if (c.modo === 'integral' && !c.credito_de) return { apagar: null, naoVeio: { ...c, compareceu: false }, conferir: false }
+  return { apagar: null, naoVeio: null, conferir: true }
+}
+
 /** Na lista do dia (Financeiro › Dias): sem pagamento nenhum = nao pago (vermelho); lancado sem confirmar = verificar. */
 export const naoPago = (data: AppData, c: Checkin) => c.compareceu && !pagamentoDoCheckin(data, c.id)
 

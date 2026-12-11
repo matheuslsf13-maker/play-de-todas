@@ -10,7 +10,7 @@ import { mkdtempSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
-import { abrirApp, abrirNavegador, dadosDoApp, escolher, esperar, subirApp, textoDaTela, tocar } from './robo.mjs'
+import { abrirApp, abrirNavegador, dadosDoApp, escolher, esperar, preencher, subirApp, textoDaTela, tocar } from './robo.mjs'
 import { atleta, base, dia, lancamento, pagamento, pix } from './semente.mjs'
 
 // a conta do Financeiro, empacotada do proprio app (a mesma que a tela usa)
@@ -29,14 +29,7 @@ async function montarPlay(page, nomes, { data } = {}) {
   await tocar(page, 'Play', { seletor: '.tabbar button' })
   await tocar(page, 'Novo play')
   await tocar(page, 'Outras atletas')
-  if (data) {
-    await page.evaluate((v) => {
-      const campo = [...document.querySelectorAll('.field')].find((f) => f.querySelector('span')?.textContent.trim().toUpperCase() === 'DATA')
-      const input = campo.querySelector('input')
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, v)
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    }, data)
-  }
+  if (data) await preencher(page, 'Data', data)
   for (const n of nomes) {
     await tocar(page, n, { seletor: 'button, [role=button], .chip, label' })
     const t = await textoDaTela(page)
@@ -44,6 +37,14 @@ async function montarPlay(page, nomes, { data } = {}) {
   }
   await tocar(page, 'Gerar')
   return esperar(async () => (await dadosDoApp(page)).sessions[0], 'o play ser criado')
+}
+
+/** A ficha da mensalidade pela aba Financeiro › Atletas, como a Ingryd abre. */
+async function abrirFicha(page, nome, mes) {
+  await tocar(page, 'Financeiro', { seletor: '.tabbar button' })
+  await tocar(page, 'Atletas')
+  await tocar(page, nome)
+  await tocar(page, `Mensalidade de ${mes}`, { seletor: '.modal button' })
 }
 
 async function entraSai(page, sai, entra) {
@@ -137,6 +138,96 @@ const CASOS = [
     },
   },
   {
+    id: 'pagou-e-saiu-sem-jogar',
+    o: 'avulsa que pagou o play sai pelo Entra / sai antes de jogar: o que pagou vira crédito; voltando, paga de novo',
+    async rodar(b) {
+      const dados = base({ players: [...ATLETAS(), atleta('fabi', 'Fabi Teste', { categoria: 'avulsa' })] })
+      const app = await abrirApp(b, { dados, agora: '2026-12-14T20:00:00-03:00' })
+      await montarPlay(app.page, ['Bia Teste', 'Carla Teste', 'Dani Teste', 'Fabi Teste'])
+      // ela paga o play (o que o 💰 grava) antes de sair
+      await app.page.evaluate((p) => {
+        const d = JSON.parse(localStorage.getItem('play-de-todas:v1'))
+        const c = d.checkins.find((x) => x.player_id === 'fabi')
+        d.checkinPagamentos.push({ ...p, checkin_id: c.id })
+        localStorage.setItem('play-de-todas:v1', JSON.stringify(d))
+      }, pagamento('x', 50))
+      await app.page.reload({ waitUntil: 'networkidle0' })
+      await tocar(app.page, 'Play', { seletor: '.tabbar button' })
+      await tocar(app.page, 'Play de Todas', { seletor: '.pl-linha' })
+      const pagou = await dadosDoApp(app.page)
+      await entraSai(app.page, 'Fabi Teste', 'Eva Teste')
+      const saiu = await esperar(async () => {
+        const x = await dadosDoApp(app.page)
+        return !x.sessions[0].player_ids.includes('fabi') && x
+      }, 'a Fabi sair do play')
+      await entraSai(app.page, 'Eva Teste', 'Fabi Teste')
+      const voltou = await esperar(async () => {
+        const x = await dadosDoApp(app.page)
+        return x.sessions[0].player_ids.includes('fabi') && x
+      }, 'a Fabi voltar')
+      await app.fechar()
+      return [
+        ['Fabi pagou: em dia', saldo(pagou, 'fabi'), 0],
+        ['Fabi saiu sem jogar: os R$ 50 viram crédito', saldo(saiu, 'fabi'), 50],
+        ['Fabi voltou: o play é pago com o que ela tinha pago', saldo(voltou, 'fabi'), 0],
+      ]
+    },
+  },
+  {
+    id: 'pix-a-mais-na-ficha',
+    o: 'Pix na ficha acima do que falta: o que passa vai para a mensalidade seguinte (não some)',
+    async rodar(b) {
+      const dados = base({
+        players: [atleta('mel', 'Mel Teste', { categoria: 'mensalista' })],
+        mensalidadeItens: [pix('mel', '2026-12', '2026-12-02', 80)],
+      })
+      const app = await abrirApp(b, { dados, agora: '2026-12-10T12:00:00-03:00' })
+      await abrirFicha(app.page, 'Mel Teste', 'dezembro')
+      await tocar(app.page, '➕ Pix', { seletor: '.modal button' })
+      await preencher(app.page, 'Valor', '150')
+      await tocar(app.page, 'Salvar Pix', { seletor: '.modal button' })
+      const d = await esperar(async () => {
+        const x = await dadosDoApp(app.page)
+        return x.mensalidadeItens.length > 1 && x
+      }, 'o Pix ser gravado')
+      await app.fechar()
+      const soma = (mes) => d.mensalidadeItens.filter((i) => i.mes === mes && i.tipo === 'dinheiro').reduce((t, i) => t + i.valor, 0)
+      return [
+        ['dezembro fica com o que faltava (R$ 180 no total)', soma('2026-12'), 180],
+        ['os R$ 50 a mais vão para janeiro', soma('2027-01'), 50],
+      ]
+    },
+  },
+  {
+    id: 'checkin-repetido-na-ficha',
+    o: 'check-in na ficha no dia em que a conta já fez check-in no play: o app não deixa salvar',
+    async rodar(b) {
+      const d7 = dia('2026-12-07')
+      const dados = base({
+        players: [atleta('mel', 'Mel Teste', { categoria: 'mensalista' })],
+        mensalidadeItens: [pix('mel', '2026-12', '2026-12-02', 80)],
+        checkinDias: [d7],
+        checkins: [lancamento(d7.id, 'mel', { modo: 'checkin', local_id: 'local-arena-v3', checkin_confirmado: true })],
+      })
+      const app = await abrirApp(b, { dados, agora: '2026-12-10T12:00:00-03:00' })
+      await abrirFicha(app.page, 'Mel Teste', 'dezembro')
+      await tocar(app.page, '➕ Check-in', { seletor: '.modal button' })
+      await preencher(app.page, 'Dia do check-in', '2026-12-07')
+      const travado = await app.page.evaluate(() =>
+        [...document.querySelectorAll('.modal button')].find((e) => e.textContent.includes('Salvar check-in'))?.disabled,
+      )
+      await preencher(app.page, 'Dia do check-in', '2026-12-08')
+      const livre = await app.page.evaluate(() =>
+        [...document.querySelectorAll('.modal button')].find((e) => e.textContent.includes('Salvar check-in'))?.disabled,
+      )
+      await app.fechar()
+      return [
+        ['07/12 (já usado no play): Salvar travado', travado, true],
+        ['08/12 (livre): Salvar liberado', livre, false],
+      ]
+    },
+  },
+  {
     id: 'play-criado-antes',
     o: 'play montado no dia 5 para o dia 11: a mensalista que não renovou janeiro é cobrada como avulsa',
     async rodar(b) {
@@ -156,8 +247,8 @@ const CASOS = [
   },
 ]
 
-/** Erros achados na auditoria de 11/12, esperando o OK do conserto. Consertou: tire daqui. */
-const CONHECIDOS = new Set(['sai-sem-jogar', 'mensalista-volta', 'play-criado-antes'])
+/** Erro achado e ainda sem conserto: o caso entra aqui ate consertar (hoje nenhum). */
+const CONHECIDOS = new Set([])
 
 const desligar = await subirApp()
 const b = await abrirNavegador()

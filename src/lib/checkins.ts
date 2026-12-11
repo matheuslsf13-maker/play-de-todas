@@ -1223,8 +1223,10 @@ export function formatarReais(n: number): string {
 export function lerValor(texto: string): number | null {
   const limpo = texto.replace(/[^\d,.-]/g, '')
   if (!limpo) return null
-  // com virgula, ela e o decimal e o ponto e milhar; sem virgula, o ponto e decimal
-  const normalizado = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : limpo
+  // com virgula, ela e o decimal e o ponto e milhar; sem virgula, o ponto e decimal, menos no "1.500" (milhar com 3
+  // algarismos depois de cada ponto: era lido R$ 1,50, auditoria de 11/12)
+  const milhar = /^-?\d{1,3}(\.\d{3})+$/.test(limpo)
+  const normalizado = limpo.includes(',') ? limpo.replace(/\./g, '').replace(',', '.') : milhar ? limpo.replace(/\./g, '') : limpo
   const n = Number(normalizado)
   return Number.isFinite(n) ? centavos(n) : null
 }

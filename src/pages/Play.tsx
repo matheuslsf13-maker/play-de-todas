@@ -152,7 +152,7 @@ import {
 import { emDiaNaData } from '../lib/fichaDaMensalidade'
 import { EscolherCompensacao, useCompensarFalta } from '../components/FichaDaMensalidade'
 import { PerguntaDaVaga, useVagaDeMensalista } from '../components/VagaDeMensalista'
-import { diaDoPlay, diaJaExiste, pendentesNoPlay, prepararPagamento } from '../lib/pagamentoNaLista'
+import { diaDoPlay, diaJaExiste, pendentesNoPlay, prepararPagamento, saiuSemJogar } from '../lib/pagamentoNaLista'
 import { formatarReais, lerValor } from '../lib/checkins'
 import { selosDosPlays } from '../lib/selos'
 import { computeStreaks, contaFalta, contaNoStatus, empatesNoPodio, MAX_STREAK, mesFechado, podiosDoDia, streakLevel, vagasDoPodio } from '../lib/streaks'
@@ -765,7 +765,7 @@ function NewPlay({
   onCreated: (id: string) => void
   onToast: (m: string) => void
 }) {
-  const { data, atualizado, saveSession, saveMatches, savePlayer, playerById, nameOf, replaceSessionMatches, saveCheckinDia, saveCheckin } = useStore()
+  const { data, atualizado, saveSession, saveMatches, savePlayer, playerById, nameOf, replaceSessionMatches, saveCheckinDia, saveCheckin, deleteCheckin } = useStore()
   /**
    * RECONFIGURAR: o preset e o proprio play (tem id). Salvar regrava ESTE play
    * em vez de criar outro, entao o dia dos check-ins e a lista (ligados pelo id),
@@ -1137,7 +1137,8 @@ function NewPlay({
 
   /** Mensalista da lista de presenca no prazo ate o dia 5: entra garantida, sem pagar ainda (dono, 06/11). */
   const garantidaPelaLista = (p: Player) => !!daLista?.includes(p.id) && emDiaNaData(data, p, date)
-  const liberada = (p: Player) => situacaoDoAtleta(p, data).liberado || garantidaPelaLista(p)
+  // o dia do play, nao o de hoje: montado ate o dia 5 para depois dele, quem nao renovou paga (auditoria de 11/12)
+  const liberada = (p: Player) => situacaoDoAtleta(p, data, date).liberado || garantidaPelaLista(p)
 
   function aplicarLista(idsDaLista: string[]): number {
     // quem esta pausada na lista colada: pergunta uma vez por todas
@@ -1221,7 +1222,7 @@ function NewPlay({
   /** "Todas" tambem respeita o cadastro: entra quem esta liberada. */
   function selecionarTodas() {
     // pausada (vai ficar um tempo fora) nao entra no "Todas": tocar nela pergunta
-    setSelected(available.filter((p) => situacaoDoAtleta(p, data).liberado && !estaPausada(p.id)).map((p) => p.id))
+    setSelected(available.filter((p) => situacaoDoAtleta(p, data, date).liberado && !estaPausada(p.id)).map((p) => p.id))
   }
 
   function toggle(id: string) {
@@ -1358,6 +1359,13 @@ function NewPlay({
       }
       await saveSession(session)
       pendentesNoDia(session.id, session.date, selected)
+      // reconfigurar so antes do 1o placar: quem saiu nao jogou nada
+      for (const id of editando?.player_ids.filter((x) => !selected.includes(x)) ?? []) {
+        const r = saiuSemJogar(data, session.id, id)
+        if (r.apagar) deleteCheckin(r.apagar)
+        if (r.naoVeio) saveCheckin(r.naoVeio)
+        if (r.conferir) onToast(`${nameOf(id)} saiu do play: confira o lançamento dela em Financeiro › Dias`)
+      }
       if (editando) await replaceSessionMatches(session.id, planToMatches(session.id, fila))
       else await saveMatches(planToMatches(session.id, fila))
       for (const id of despausadas) {
@@ -1907,6 +1915,7 @@ function NewPlay({
       {pendente && (
         <ResolverCadastro
           jogadora={pendente}
+          hoje={date}
           onClose={() => setPendente(null)}
           onLiberada={(p) => {
             setPendente(null)
@@ -1923,7 +1932,7 @@ function NewPlay({
             setCadastrando(false)
             setNivelVisto((cur) => new Set([...cur, p.id]))
             // mensalista sem o mes pago passa pelo mesmo portao de todas
-            if (!situacaoDoAtleta(p, data).liberado) {
+            if (!situacaoDoAtleta(p, data, date).liberado) {
               setPendente(p)
               return
             }
@@ -2162,7 +2171,7 @@ function PlayDetail({
   onReconfigurar: () => void
   onToast: (m: string) => void
 }) {
-  const { data, nameOf, playerById, canEdit, saveMatches, savePlayer, saveSession, anotarNoPlay, mesclarNoPlay, replaceSessionMatches, saveCheckinDia, saveCheckin, saveCheckinPagamento, saveVaga, deleteVaga } =
+  const { data, nameOf, playerById, canEdit, saveMatches, savePlayer, saveSession, anotarNoPlay, mesclarNoPlay, replaceSessionMatches, saveCheckinDia, saveCheckin, saveCheckinPagamento, saveVaga, deleteVaga, deleteCheckin, deleteItemDaMensalidade } =
     useStore()
   const compensarFalta = useCompensarFalta()
   const { marcar: marcarVaga } = useVagaDeMensalista()
@@ -3486,6 +3495,24 @@ function PlayDetail({
     if (groups && groups.some((g) => g.length < 4)) {
       onToast('Um grupo ficaria com menos de 4 — coloque alguém no lugar')
       return
+    }
+
+    // SAIU SEM JOGAR NAO DEVE O PLAY; A MENSALISTA QUE VOLTA DESFAZ A FALTA (auditoria de 11/12, como na lista)
+    if (LIGA.id === 'feminino' && sai && !matches.some((m) => isPlayed(m) && jogadorasDaPartida(m).includes(sai))) {
+      const r = saiuSemJogar(data, session.id, sai)
+      if (r.apagar) deleteCheckin(r.apagar)
+      if (r.naoVeio) saveCheckin(r.naoVeio)
+      if (r.conferir) onToast(`${nameOf(sai)} saiu sem jogar: confira o lançamento dela em Financeiro › Dias`)
+    }
+    if (LIGA.id === 'feminino' && entra) {
+      const falta = `falta:play:${session.id}:${entra}`
+      if (data.mensalidadeItens.some((i) => i.id === falta)) deleteItemDaMensalidade(falta)
+      marcarVaga(session.date, entra, false)
+      const dias = new Set(data.checkinDias.filter((d) => d.session_id === session.id).map((d) => d.id))
+      for (const c of data.checkins.filter((c) => dias.has(c.dia_id) && c.substitui === entra)) saveCheckin({ ...c, substitui: null })
+      // saiu sem jogar e voltou: o lancamento que virou "nao compareceu" volta a cobrar
+      const volta = data.checkins.find((c) => dias.has(c.dia_id) && c.player_id === entra && !c.compareceu && c.modo === 'integral' && !c.credito_checkin)
+      if (volta) saveCheckin({ ...volta, compareceu: true })
     }
 
     const duos = session.duos
@@ -5938,18 +5965,21 @@ function EscolherPartida({
  */
 function ResolverCadastro({
   jogadora,
+  hoje,
   onClose,
   onLiberada,
   onPendencia,
 }: {
   jogadora: Player
+  /** O dia do play (montado para outro dia, a mensalidade e a daquele dia). */
+  hoje?: string
   onClose: () => void
   onLiberada: (p: Player) => void
   /** Entra no play sem pagar: o pagamento fica pendente no Financeiro (dono, 19/11). */
   onPendencia?: (p: Player) => void
 }) {
   const { data, savePlayer } = useStore()
-  const sit = situacaoDoAtleta(jogadora, data)
+  const sit = situacaoDoAtleta(jogadora, data, hoje)
   const atual = categoriaDe(jogadora)
 
   async function pagar() {
@@ -5963,7 +5993,7 @@ function ResolverCadastro({
     // virando mensalista, o resto da fila (espera_mensalista) sai: ela nao esta mais esperando
     const p: Player = { ...jogadora, categoria: c, pago_mes: null, pago_avulso: false, ...(c === 'mensalista' ? { espera_mensalista: null } : {}) }
     await savePlayer(p)
-    if (situacaoDoAtleta(p, data).liberado) onLiberada(p)
+    if (situacaoDoAtleta(p, data, hoje).liberado) onLiberada(p)
     else onClose()
   }
 

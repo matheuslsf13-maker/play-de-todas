@@ -111,6 +111,29 @@ export async function tocar(page, texto, { seletor = 'button, [role=button], a, 
   return ok
 }
 
+/** Digita no campo (input) do `.field` cujo rotulo comeca com `rotulo` (como o React espera: setter nativo + "input"). */
+export async function preencher(page, rotulo, valor) {
+  await esperar(
+    () =>
+      page.evaluate(
+        (rotulo, valor) => {
+          const campo = [...document.querySelectorAll('.field')].find(
+            (f) => f.getClientRects().length > 0 && f.querySelector('span')?.textContent.trim().toUpperCase().startsWith(rotulo.toUpperCase()),
+          )
+          const input = campo?.querySelector('input')
+          if (!input) return false
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, valor)
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          return true
+        },
+        rotulo,
+        valor,
+      ),
+    `preencher "${rotulo}"`,
+  )
+  await new Promise((r) => setTimeout(r, 150))
+}
+
 /** Escolhe a opcao (pelo texto) no <select> que vem logo depois do rotulo `rotulo`. */
 export async function escolher(page, rotulo, opcao) {
   await esperar(
