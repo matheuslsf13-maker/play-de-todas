@@ -107,7 +107,8 @@ const pendenteSolta = (data: AppData, c: Checkin) =>
  * O DIA DA LISTA ANDA COM ELA (dono, 19/11): a 1a avulsa confirmada cria o dia de cobranca (so mensalistas, nada a
  * cobrar, nenhum dia) e cada avulsa confirmada entra pendente. Quem sai das confirmadas (saiu, virou suplente,
  * renovou a mensalidade) sai do dia se ainda nao pagou nada. So antes do play montado: dali o play manda.
- * A avulsa com o "pago" de Meninas marcado pagou por fora e nao entra como devedora.
+ * O "pago" de Meninas (`pago_avulso`) nao conta: desde 24/11 so o 💰 marca, e o dinheiro ja esta no Financeiro. O que
+ * sobrou de um play em que ela nao veio virava um 2o credito (07/12, Aline e Gabi: jogaram e o saldo continuou).
  */
 export function pendentesDaLista(data: AppData, lista: Lista, confirmadas: { player_id: string | null; substitui?: string | null }[]): { dia: CheckinDia | null; gravar: Checkin[]; apagar: string[] } {
   const nada = { dia: null, gravar: [], apagar: [] }
@@ -123,7 +124,7 @@ export function pendentesDaLista(data: AppData, lista: Lista, confirmadas: { pla
     if (p && (t === 'avulsa' || t === 'mensalista-atrasada')) cobra.set(p.id, n.substitui ?? null)
   }
   const existe = diaJaExiste(data, dia)
-  const gravar = [...cobra].filter(([id]) => !checkinDaAtletaNoDia(data, dia.id, id) && !data.players.find((p) => p.id === id)?.pago_avulso)
+  const gravar = [...cobra].filter(([id]) => !checkinDaAtletaNoDia(data, dia.id, id))
     .map(([id, sub]) => lancamentoPendente(dia, id, sub))
   const apagar = existe ? data.checkins.filter((c) => c.dia_id === dia.id && !cobra.has(c.player_id) && pendenteSolta(data, c)).map((c) => c.id) : []
   return { dia: !existe && gravar.length ? dia : null, gravar, apagar }
