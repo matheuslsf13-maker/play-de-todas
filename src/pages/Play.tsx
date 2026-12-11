@@ -3466,24 +3466,6 @@ function PlayDetail({
     const player_ids = session.player_ids.filter((id) => id !== sai)
     if (entra) player_ids.push(entra)
 
-    // SAIU SEM JOGAR NAO DEVE O PLAY; A MENSALISTA QUE VOLTA DESFAZ A FALTA (auditoria de 11/12, como na lista)
-    if (LIGA.id === 'feminino' && sai && !matches.some((m) => isPlayed(m) && jogadorasDaPartida(m).includes(sai))) {
-      const r = saiuSemJogar(data, session.id, sai)
-      if (r.apagar) deleteCheckin(r.apagar)
-      if (r.naoVeio) saveCheckin(r.naoVeio)
-      if (r.conferir) onToast(`${nameOf(sai)} saiu sem jogar: confira o lançamento dela em Financeiro › Dias`)
-    }
-    if (LIGA.id === 'feminino' && entra) {
-      const falta = `falta:play:${session.id}:${entra}`
-      if (data.mensalidadeItens.some((i) => i.id === falta)) deleteItemDaMensalidade(falta)
-      marcarVaga(session.date, entra, false)
-      const dias = new Set(data.checkinDias.filter((d) => d.session_id === session.id).map((d) => d.id))
-      for (const c of data.checkins.filter((c) => dias.has(c.dia_id) && c.substitui === entra)) saveCheckin({ ...c, substitui: null })
-      // saiu sem jogar e voltou: o lancamento que virou "nao compareceu" volta a cobrar
-      const volta = data.checkins.find((c) => dias.has(c.dia_id) && c.player_id === entra && !c.compareceu && c.modo === 'integral' && !c.credito_checkin)
-      if (volta) saveCheckin({ ...volta, compareceu: true })
-    }
-
     // os grupos: tira quem saiu e poe quem entrou onde foi pedido
     let groups = session.groups ? session.groups.map((g) => g.filter((id) => id !== sai)) : null
     if (groups && entra) {
@@ -3513,6 +3495,24 @@ function PlayDetail({
     if (groups && groups.some((g) => g.length < 4)) {
       onToast('Um grupo ficaria com menos de 4 — coloque alguém no lugar')
       return
+    }
+
+    // SAIU SEM JOGAR NAO DEVE O PLAY; A MENSALISTA QUE VOLTA DESFAZ A FALTA (auditoria de 11/12, como na lista)
+    if (LIGA.id === 'feminino' && sai && !matches.some((m) => isPlayed(m) && jogadorasDaPartida(m).includes(sai))) {
+      const r = saiuSemJogar(data, session.id, sai)
+      if (r.apagar) deleteCheckin(r.apagar)
+      if (r.naoVeio) saveCheckin(r.naoVeio)
+      if (r.conferir) onToast(`${nameOf(sai)} saiu sem jogar: confira o lançamento dela em Financeiro › Dias`)
+    }
+    if (LIGA.id === 'feminino' && entra) {
+      const falta = `falta:play:${session.id}:${entra}`
+      if (data.mensalidadeItens.some((i) => i.id === falta)) deleteItemDaMensalidade(falta)
+      marcarVaga(session.date, entra, false)
+      const dias = new Set(data.checkinDias.filter((d) => d.session_id === session.id).map((d) => d.id))
+      for (const c of data.checkins.filter((c) => dias.has(c.dia_id) && c.substitui === entra)) saveCheckin({ ...c, substitui: null })
+      // saiu sem jogar e voltou: o lancamento que virou "nao compareceu" volta a cobrar
+      const volta = data.checkins.find((c) => dias.has(c.dia_id) && c.player_id === entra && !c.compareceu && c.modo === 'integral' && !c.credito_checkin)
+      if (volta) saveCheckin({ ...volta, compareceu: true })
     }
 
     const duos = session.duos
