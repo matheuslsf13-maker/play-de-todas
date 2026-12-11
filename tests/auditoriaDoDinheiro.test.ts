@@ -11,8 +11,7 @@ test('valor digitado: os jeitos que ja funcionam', () => {
   assert.equal(lerValor(''), null)
 })
 
-// ERRO CONHECIDO, esperando o OK do conserto: tire o todo quando consertar
-test('valor com ponto de milhar e sem centavos: "1.500" e R$ 1.500, nao R$ 1,50', { todo: 'erro conhecido da auditoria de 11/12' }, () => {
+test('valor com ponto de milhar e sem centavos: "1.500" e R$ 1.500, nao R$ 1,50', () => {
   assert.equal(lerValor('1.500'), 1500)
   assert.equal(lerValor('2.400'), 2400)
 })
