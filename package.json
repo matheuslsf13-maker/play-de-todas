@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "node scripts/testar.mjs",
+    "e2e": "node e2e/dinheiro.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
