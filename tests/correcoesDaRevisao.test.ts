@@ -37,7 +37,9 @@ test('fila de espera ignora atleta inativa (nao segura a vaga reservada)', () =>
   assert.deepEqual(filaDeEspera(d).map((x) => x.id), ['eva'])
 })
 
-test('entrada de atleta nova: mensalista so se couber; lotado vai para a fila avulsa; a leva conta', () => {
+test('entrada de atleta nova: mensalista so se couber; lotado vai para a fila avulsa; a leva conta', (t) => {
+  // dia fixo: depois do dia 5 quem nao renovou cede a vaga, e o teste nao e sobre isso
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-03T12:00:00-03:00') })
   const d = emptyData()
   d.players = [p('m1', { categoria: 'mensalista' })]
   d.ajustes = [{ id: 'limite_mensalistas', valor: 2, updated_at: '' }]

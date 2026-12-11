@@ -1,0 +1,23 @@
+name: Testes
+
+# Em todo pull request: os testes, o robo do dinheiro e o build. So entra na main o que passar aqui.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Testes
+        run: npm test
+      - name: Robo do dinheiro (o app no navegador, modo local)
+        run: npm run e2e
+      - name: Build
+        run: npm run build

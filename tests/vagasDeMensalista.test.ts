@@ -5,7 +5,9 @@ import { emptyData, type Player } from '../src/lib/types'
 
 const p = (id: string, extra: Partial<Player> = {}) => ({ id, name: id, active: true, categoria: 'avulsa', ...extra }) as Player
 
-test('limite padrao 12, configuravel, so ativas ocupam vaga', () => {
+test('limite padrao 12, configuravel, so ativas ocupam vaga', (t) => {
+  // dia fixo: depois do dia 5 quem nao renovou cede a vaga, e o teste nao e sobre isso
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-03T12:00:00-03:00') })
   const d = emptyData()
   d.players = [...Array.from({ length: 11 }, (_, i) => p(`m${i}`, { categoria: 'mensalista' })), p('inativa', { categoria: 'mensalista', active: false }), p('nova')]
   assert.equal(limiteDeMensalistas(d), 12)

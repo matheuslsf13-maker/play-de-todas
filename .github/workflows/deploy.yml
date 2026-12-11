@@ -24,6 +24,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # nada vai ao ar se um teste falhar (auditoria do dinheiro, 11/12/2026)
+      - name: Testes
+        run: npm test
+      - name: Robo do dinheiro (o app no navegador, modo local)
+        run: npm run e2e
       - name: Build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
