@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contaPrincipalVirtual, textoDoRelatorio, creditosDeCheckin, disponibilidade, relatorioDasArenas } from '../src/lib/checkins'
+import { checkinsDoBloco, contaPrincipalVirtual, textoDoRelatorio, creditosDeCheckin, disponibilidade, relatorioDasArenas } from '../src/lib/checkins'
 import { emptyData, type AppData, type Checkin } from '../src/lib/types'
 
 /*
@@ -65,6 +65,8 @@ test('relatorio da arena: o check-in do credito e o dia em que ele foi usado, co
   assert.match(linhas[0].app, /não veio/i)
   assert.match(linhas[1].app, /crédito/i)
   assert.ok(linhas.every((l) => l.atleta === 'Beatriz Souza'))
+  // a arena recebeu UM check-in: o uso do credito aparece, mas nao conta no total (bateria de 13/12)
+  assert.equal(checkinsDoBloco(rel.blocos[0]).length, 1)
 })
 
 type Item = AppData['mensalidadeItens'][number]

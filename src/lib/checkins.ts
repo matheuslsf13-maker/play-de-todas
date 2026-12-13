@@ -22,7 +22,7 @@ import type {
   PlaySession,
   TipoDeConta,
 } from './types'
-import { EXCEDENTE_EM_DINHEIRO, EXCEDENTE_PARA_LOCAL, dateLabel, monthLabel, monthOf, todayISO } from './types'
+import { EXCEDENTE_EM_DINHEIRO, EXCEDENTE_PARA_LOCAL, dateLabel, monthLabel, monthOf, plural, todayISO } from './types'
 
 /** Check-ins que uma conta de passe da por mes. */
 export const COTA_MENSAL = 12
@@ -800,9 +800,13 @@ export type LinhaDoRelatorio = {
   modo: Checkin['modo']
   compareceu: boolean
   confirmado: boolean
+  /** uso de um check-in de credito: a arena precisa ver o dia, mas nao e check-in novo (nao entra no total) */
+  usoDeCredito?: boolean
 }
 
 export type BlocoDoRelatorio = { local: CheckinLocal | null; linhas: LinhaDoRelatorio[] }
+/** Os check-ins que a arena recebeu no bloco, sem os usos de credito (bateria de 13/12: a tela dizia 9 onde o aluguel abatia 8). */
+export const checkinsDoBloco = (b: BlocoDoRelatorio) => b.linhas.filter((l) => !l.usoDeCredito)
 export type Relatorio = { periodo: string; blocos: BlocoDoRelatorio[]; total: number }
 
 export function periodoDoFiltro(f: FiltroDoRelatorio): string {
@@ -855,6 +859,7 @@ export function relatorioDasArenas(
           modo: c.modo,
           compareceu: c.compareceu,
           confirmado: c.checkin_confirmado,
+          usoDeCredito: Boolean(c.compareceu && c.credito_de),
         }
       })
       .concat(itens.filter((i) => i.local_id === localId).map((i): LinhaDoRelatorio => {
@@ -884,7 +889,7 @@ export function relatorioDasArenas(
           atleta: atleta === '—' ? '(atleta removida)' : atleta,
           titular: nomeDoTitular(conta, atleta),
           app: `crédito do check-in de ${dataDoCredito(data, orig.id)} · fora do play`,
-          modo: 'checkin', compareceu: true, confirmado: orig.checkin_confirmado,
+          modo: 'checkin', compareceu: true, confirmado: orig.checkin_confirmado, usoDeCredito: true,
         }]
       }))
       .sort((a, b) => a.date.localeCompare(b.date) || a.titular.localeCompare(b.titular, 'pt-BR'))
@@ -912,7 +917,7 @@ export function textoDoRelatorio(rel: Relatorio): string {
   const partes: string[] = [`✅ *CHECK-INS — ${rel.periodo.toUpperCase()}*`, '_Play de Todas · Beach Tennis_']
   for (const b of rel.blocos) {
     partes.push(
-      `\n*📍 ${b.local?.nome ?? 'Sem local'}* — ${b.linhas.length} check-in${b.linhas.length === 1 ? '' : 's'}\n` +
+      `\n*📍 ${b.local?.nome ?? 'Sem local'}* — ${plural(checkinsDoBloco(b).length, 'check-in')}\n` +
         (b.linhas.length === 0
           ? '_nenhum_'
           : b.linhas
@@ -926,7 +931,7 @@ export function textoDoRelatorio(rel: Relatorio): string {
               .join('\n')),
     )
   }
-  partes.push(`\n*Total:* ${rel.total} check-in${rel.total === 1 ? '' : 's'}`)
+  partes.push(`\n*Total:* ${plural(rel.blocos.reduce((t, b) => t + checkinsDoBloco(b).length, 0), 'check-in')}`)
   return partes.join('\n')
 }
 
@@ -1109,7 +1114,13 @@ export type SaidaDosEventos = {
 export function saidasDosEventos(data: AppData): SaidaDosEventos[] {
   type Mov = { date: string; ordem: number; criado: string; entra?: number; saida?: LancamentoDeCaixa }
   const movs: Mov[] = [
-    ...entradasDosEventos(data).map((e) => ({ date: e.date, ordem: 0, criado: '', entra: e.valor })),
+    // a entrada que vem de um lancamento do caixa (transferencia, externa, aluguel) entra na ordem em que foi lancada,
+    // como os gastos: a que chega depois nao refaz a divisao de um gasto ja lancado (bateria de 13/12). As outras
+    // (substituta, vaga) continuam valendo antes dos gastos do mesmo dia
+    ...entradasDosEventos(data).map((e) => {
+      const criado = e.caixa_id ? data.caixa.find((l) => l.id === e.caixa_id)?.created_at ?? '' : ''
+      return { date: e.date, ordem: criado ? 1 : 0, criado, entra: e.valor }
+    }),
     ...data.caixa
       // os gastos marcados e as devolucoes ao caixa geral
       .filter((l) => (l.do_eventos && l.tipo === 'saida' && !l.transferencia) || (l.transferencia && l.tipo === 'entrada'))

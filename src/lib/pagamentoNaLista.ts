@@ -410,9 +410,12 @@ export function creditosGastos(s: PlaySession): string[] {
  * diario guardar os creditos (07/11) nao tem como saber quem gastou: nada volta.
  * `lista` = a lista ligada ao play, com quem esta nela (o 💰 de antes do play montado).
  */
-export function desfazerDoPlay(data: AppData, s: PlaySession, lista?: { lista: Lista; playerIds: string[] }): Desfazer {
-  const dias = data.checkinDias.filter((d) => d.session_id === s.id)
-  const doDia = data.checkins.filter((c) => dias.some((d) => d.id === c.dia_id))
+export function desfazerDoPlay(data: AppData, s: PlaySession, lista?: { lista: Lista; playerIds: string[] }, manter = false): Desfazer {
+  // MANTER A LISTA (bateria de 13/12): o que o 💰 dela lancou fica (o dinheiro ja entrou) e o dia volta a ser dela
+  // (o banco solta o vinculo ao apagar o play); antes o Pix sumia e ela voltava a "nao pago"
+  const fica = new Set(manter && lista ? lancadosPelaLista(data, { ...lista.lista, session_id: s.id }, lista.playerIds).checkins : [])
+  const dias = data.checkinDias.filter((d) => d.session_id === s.id && !data.checkins.some((c) => c.dia_id === d.id && fica.has(c.id)))
+  const doDia = data.checkins.filter((c) => !fica.has(c.id) && data.checkinDias.some((d) => d.id === c.dia_id && d.session_id === s.id))
   const peloCofre = new Set(
     doDia.filter((c) => c.id === idDoLancamento(c.dia_id, c.player_id) && pagamentoDoCheckin(data, c.id)?.pagamento_confirmado).map((c) => c.player_id),
   )
@@ -428,10 +431,10 @@ export function desfazerDoPlay(data: AppData, s: PlaySession, lista?: { lista: L
   const itens = data.mensalidadeItens.filter((i) => i.id.startsWith(`falta:play:${s.id}:`)).map((i) => i.id)
   const dividas = dividasDosLancamentos(data, doDia.map((c) => c.id))
   // as vagas de mensalista do dia (script 45) saem com o play, se ele e o unico da data
-  const vagas = data.sessions.some((x) => x.id !== s.id && x.date === s.date) ? [] : data.vagas.filter((v) => v.date === s.date).map((v) => v.id)
+  const vagas = data.sessions.some((x) => x.id !== s.id && x.date === s.date) ? [] : data.vagas.filter((v) => v.date === s.date && !(manter && lista?.playerIds.includes(v.player_id))).map((v) => v.id)
   const doPlay: Desfazer = { checkins: doDia.map((c) => c.id), dias: dias.map((d) => d.id), players, itens: [...itens, ...dividas.itens], acertos: dividas.acertos, vagas }
   // o 💰 lancado num dia ainda sem play que nao foi ligado ao montar (havia dois dias soltos na data)
-  return lista ? somar(doPlay, lancadosPelaLista(data, { ...lista.lista, session_id: null }, lista.playerIds)) : doPlay
+  return lista && !manter ? somar(doPlay, lancadosPelaLista(data, { ...lista.lista, session_id: null }, lista.playerIds)) : doPlay
 }
 
 /** Uma linha para a janela de apagar: "3 pagamentos lançados ... (R$ 75,00)". Nulo sem nada. */

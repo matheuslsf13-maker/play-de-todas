@@ -31,6 +31,7 @@ import {
   saldoDoCheckin,
   statusDoCheckin,
   valorDevido,
+  checkinsDoBloco,
   type Relatorio,
   vagasDoPlay,
 } from './checkins'
@@ -57,14 +58,17 @@ export function planilhasDasArenas(rel: Relatorio, data?: AppData, meses: string
   const abas: Planilha[] = rel.blocos
     .filter((b) => b.linhas.length > 0 || (data && b.local && alugueisDaArena(data, b.local.nome, meses).length > 0))
     .map((b) => {
-      const pendentes = b.linhas.filter((l) => !l.confirmado).length
+      const feitos = checkinsDoBloco(b)
+      const pendentes = feitos.filter((l) => !l.confirmado).length
+      const usos = b.linhas.length - feitos.length
       const linhas: Celula[][] = [
         ['Data', 'Dia', 'Titular da conta', 'App', 'Atleta', 'Check-in confirmado'],
         ...b.linhas.map((l) => [dateLabel(l.date), l.dia, l.titular, l.app, l.atleta, l.confirmado ? 'Sim' : 'Pendente']),
         [],
-        ['Total de check-ins', b.linhas.length],
-        ['Confirmados', b.linhas.length - pendentes],
+        ['Total de check-ins', feitos.length],
+        ['Confirmados', feitos.length - pendentes],
         ['Pendentes (ainda a confirmar)', pendentes],
+        ...(usos > 0 ? [['Usos de crédito (sem check-in novo)', usos]] : []),
       ]
       const alugueis = data && b.local ? alugueisDaArena(data, b.local.nome, meses) : []
       if (data && b.local && alugueis.length > 0) {
