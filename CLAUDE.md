@@ -169,6 +169,9 @@ masculino e o misto descrevem esse código parado.
   pago no cadastro na transição de novembro, deve check-ins, não renovou): a Pamella estava sem novembro pago e parecia falha da lista.
 - **As duas mensagens saem da lista de agora** (dono, 18/11): a "🔗 Mensagem do link" lê a lista de novo (`useLista`) e é
   a mesma da atualização (vagas, datas, confirmadas e suplentes); antes só dizia o total de vagas, sem nomes.
+- **💸 Chave Pix no fim das duas mensagens** (dono, 14/12; `CHAVE_DO_PIX`/`chavePixDe` em `listaDePresenca.ts`): a
+  organização escreve uma vez em "💸 Pix nas mensagens" (cartão ⚙️ Organização da lista) e ela vai no fim da atualização e da
+  mensagem do link. Uma só, em `ajustes` (script 35, sem script novo); vazia, a mensagem fica como era.
 - **Rótulos**: "🔒 Fechar a lista agora" / "🔓 Reabrir a lista" (linha inteira); "Fechar" sozinho é
   só o das janelas.
 - **Lotada e aberta**: "entre como suplente" no cartão e na página (`soSuplente`). **Datas**: prazo ≤ play

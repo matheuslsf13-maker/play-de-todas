@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Modal, Stepper, shareOrCopy } from './ui'
 import { mensagemDeErro } from './GestaoDaLista'
 import {
+  chavePixDe,
   dataEmSaoPaulo,
   estaAberta,
   horaDoPlay,
@@ -248,10 +249,11 @@ export function MensagemDoLink({
   // le a lista de novo (e ouve o canal dela): a mensagem sai com as vagas, as datas e os nomes de AGORA, nunca a copia
   // de quando a tela abriu (dono, 18/11: a Ingryd aumentou as vagas, a Pamela entrou e a mensagem nao mostrava)
   const { lista: atual } = useLista({ codigo: lista.codigo })
-  const { nameOf } = useStore()
+  const { nameOf, data } = useStore()
   const l = atual?.lista ?? lista
   const url = urlDaLista(baseDoApp(), l.codigo)
-  const msg = atual ? mensagemDeAtualizacao(l, atual.nomes, nameOf, url, new Date()) : mensagemDoLink(l, url)
+  const pix = chavePixDe(data.ajustes)
+  const msg = atual ? mensagemDeAtualizacao(l, atual.nomes, nameOf, url, new Date(), pix) : mensagemDoLink(l, url, pix)
   return (
     <Modal title={titulo} onClose={onClose}>
       <div className="stack lista-pagina">
