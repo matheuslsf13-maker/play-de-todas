@@ -67,6 +67,16 @@ em `quadrafacil.socios`). **Migração nova com política `to authenticated`: us
 o 44 de novo** (o laço dele troca toda política "true"). O app ainda trata qualquer login como
 organizadora (`canEdit`): conta que não é admin vê a tela de admin, mas o banco recusa a escrita.
 
+## ➡️ playdetodas.com.br agora é só um aviso (dono, 14/12/2026)
+
+O Play de Todas mudou para **quadrafacil.net/playdetodas** (repo `quadrafacil`). O deploy deste repo não compila mais o
+app: publica `public-aviso/` (logo grande, "Agora estamos no QuadraFácil", botão, abre sozinho em 8 s) em todo endereço
+(também no `404.html`), levando o `?lista=` e o `#`; `/apresentacao/` e `/como-funciona/` vão para as mesmas páginas lá.
+Aberta pelo ícone instalado, não abre sozinha e explica como instalar de novo. A página e o `sw.js` de saída tiram o app
+antigo do celular (service worker e cache; o localStorage fica). O script da página é `type="module"` de propósito: o
+app antigo aberto só recarrega ao achar um script module diferente no index.html da rede (`main.tsx`). O código do app
+continua aqui e os testes seguem nos PRs; **para voltar, reverter o commit que trocou o `deploy.yml`.**
+
 ## ⛔ Só o Play de Todas está no ar (dono, 08/11/2026)
 
 O deploy (`.github/workflows/deploy.yml`) publica só o feminino. O Play de Terça (`/masculino/`) e o Play Mista
