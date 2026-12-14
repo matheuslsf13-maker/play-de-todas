@@ -16,6 +16,8 @@ import {
   inicioEmSaoPaulo,
   dataDoPlay,
   horaDoPlay,
+  CHAVE_DO_PIX,
+  chavePixDe,
   mensagemDeAtualizacao,
   mensagemDoLink,
   novoCodigo,
@@ -515,4 +517,19 @@ test('WhatsApp: invisiveis no meio da palavra nao separam nem duplicam nomes imp
     assert.deepEqual(parseRoster(`1. ${nome}\n2. Ana Souza`), ['Ana Souza'])
   }
   assert.deepEqual(parseRoster('1. 👩‍👧 Ana Souza'), ['Ana Souza'])
+})
+
+test('chave Pix: vai no fim das duas mensagens; vazia, a mensagem fica igual (dono, 14/12)', () => {
+  const url = urlDaLista('https://playdetodas.com.br/', LISTA.codigo)
+  const agora = new Date('2026-11-07T12:00:00Z')
+  const linha = '\n\n💸 *Pix:* 27 99999-9999 (Fulana)'
+  assert.ok(mensagemDoLink(LISTA, url, ' 27 99999-9999 (Fulana) ').endsWith(linha))
+  assert.ok(mensagemDeAtualizacao(LISTA, [], (id) => id, url, agora, '27 99999-9999 (Fulana)').endsWith(linha))
+  assert.ok(mensagemDeAtualizacao({ ...LISTA, fechada: true }, [], (id) => id, url, agora, '27 99999-9999 (Fulana)').endsWith(linha))
+  assert.equal(mensagemDoLink(LISTA, url, '  '), mensagemDoLink(LISTA, url))
+  assert.equal(mensagemDeAtualizacao(LISTA, [], (id) => id, url, agora, ''), mensagemDeAtualizacao(LISTA, [], (id) => id, url, agora))
+  const em = new Date().toISOString()
+  assert.equal(chavePixDe([{ id: CHAVE_DO_PIX, valor: ' abc ', updated_at: em }]), 'abc')
+  assert.equal(chavePixDe([{ id: CHAVE_DO_PIX, valor: null, updated_at: em }]), '')
+  assert.equal(chavePixDe([{ id: 'limite_mensalistas', valor: 12, updated_at: em }]), '')
 })

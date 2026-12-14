@@ -14,7 +14,9 @@ import { Avatar, Modal, initials, shareOrCopy } from '../components/ui'
 import { NomeClicavel, ProvedorDePerfil } from '../components/NomeClicavel'
 import { emAvaliacao, notaDeForca } from '../lib/forca'
 import {
+  CHAVE_DO_PIX,
   MENSAGEM_DO_MOTIVO,
+  chavePixDe,
   dividir,
   estaAberta,
   mensagemDeAtualizacao,
@@ -477,6 +479,48 @@ function TirarMeuNome({
   )
 }
 
+/** A chave Pix no fim das duas mensagens (dono, 14/12): uma so, da organizacao, guardada no banco (`ajustes`). */
+function EditarChavePix({ pix, onClose, onToast }: { pix: string; onClose: () => void; onToast: (m: string) => void }) {
+  const { saveAjuste } = useStore()
+  const [texto, setTexto] = useState(pix)
+  function salvar(valor: string) {
+    try {
+      saveAjuste({ id: CHAVE_DO_PIX, valor: valor.trim(), updated_at: new Date().toISOString() })
+      onToast(valor.trim() ? 'Chave Pix salva: vai no fim das mensagens 💸' : 'Chave Pix tirada das mensagens')
+      onClose()
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : 'Não deu para salvar.')
+    }
+  }
+  return (
+    <Modal title="💸 Pix nas mensagens" onClose={onClose}>
+      <div className="stack lista-pagina">
+        <p style={{ margin: 0 }}>
+          Vai no fim da “Copiar atualização” e da “Mensagem do link”, para ninguém precisar pedir o Pix no grupo.
+        </p>
+        <label className="field">
+          <span>Chave Pix e nome de quem recebe</span>
+          <input
+            className="input"
+            value={texto}
+            maxLength={120}
+            placeholder="Ex.: 27 99999-9999 (Nome Sobrenome)"
+            onChange={(e) => setTexto(e.target.value)}
+          />
+        </label>
+        {texto.trim() && (
+          <>
+            <span className="tiny muted">Fica assim no fim da mensagem:</span>
+            <div className="lista-msg">💸 *Pix:* {texto.trim()}</div>
+          </>
+        )}
+        <button className="btn pink block" disabled={texto.trim() === pix} onClick={() => salvar(texto)}>Salvar</button>
+        {pix && <button className="btn ghost block" onClick={() => salvar('')}>Tirar a chave das mensagens</button>}
+      </div>
+    </Modal>
+  )
+}
+
 /** A barra da organizadora: atualizacao, link, adicionar, editar, fechar/reabrir, montar o play. */
 function Ferramentas({
   lc,
@@ -491,15 +535,16 @@ function Ferramentas({
   onMontarPlay: (m: Montagem) => void
   onApagou: () => void
 }) {
-  const { repo, nameOf } = useStore()
+  const { repo, nameOf, data } = useStore()
   const { lista } = lc
+  const pix = chavePixDe(data.ajustes)
   const { ocupada, escrever } = useEscrita(recarregar, onToast)
-  const [modal, setModal] = useState<null | 'link' | 'adicionar' | 'editar' | 'reabrir' | 'montar' | 'vincular-antes' | 'apagar'>(null)
+  const [modal, setModal] = useState<null | 'link' | 'pix' | 'adicionar' | 'editar' | 'reabrir' | 'montar' | 'vincular-antes' | 'apagar'>(null)
   const aberta = estaAberta(lista, new Date())
   const { ids, semVinculo } = paraMontar(lista, lc.nomes)
 
   async function atualizacao() {
-    const msg = mensagemDeAtualizacao(lista, lc.nomes, nameOf, urlDaLista(baseDoApp(), lista.codigo), new Date())
+    const msg = mensagemDeAtualizacao(lista, lc.nomes, nameOf, urlDaLista(baseDoApp(), lista.codigo), new Date(), pix)
     if (await shareOrCopy(msg)) onToast('Lista atualizada pronta para colar no grupo 📋')
   }
 
@@ -537,6 +582,10 @@ function Ferramentas({
       <div className="lista-acoes">
         <button className="btn purple" onClick={() => void atualizacao()}>📤 Copiar atualização</button>
         <button className="btn ghost" onClick={() => setModal('link')}>🔗 Mensagem do link</button>
+        <button className="btn ghost lista-larga lista-pix" onClick={() => setModal('pix')}>
+          <span>💸 Pix nas mensagens</span>
+          <span className="lista-pix-valor">{pix || 'colocar a chave'}</span>
+        </button>
         <button className="btn ghost" onClick={() => setModal('adicionar')}>➕ Adicionar</button>
         <button className="btn ghost" onClick={() => setModal('editar')}>✏️ Editar</button>
         {aberta ? (
@@ -573,6 +622,7 @@ function Ferramentas({
       {lista.session_id && <p className="tiny muted" style={{ margin: '6px 0 0' }}>O play desta lista já foi montado.</p>}
 
       {modal === 'link' && <MensagemDoLink lista={lista} onClose={() => setModal(null)} onToast={onToast} />}
+      {modal === 'pix' && <EditarChavePix pix={pix} onClose={() => setModal(null)} onToast={onToast} />}
       {modal === 'apagar' && <ApagarLista lc={lc} onApagou={onApagou} onClose={() => setModal(null)} />}
       {modal === 'adicionar' && <AdicionarNaLista lc={lc} recarregar={recarregar} onToast={onToast} onClose={() => setModal(null)} />}
       {modal === 'vincular-antes' && (

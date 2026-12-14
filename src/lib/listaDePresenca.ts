@@ -2,7 +2,7 @@ import { MES_INICIAL, dataDaRenovacao, dividaDaMensalidade, emDiaNaData } from '
 import { categoriaDe } from './mensalidade'
 import { normalizar, semInvisiveis, semelhanca, type Sugestao } from './roster'
 import { pausaAberta } from './stats'
-import { monthLabel, monthOf, plural, type AppData, type Player } from './types'
+import { monthLabel, monthOf, plural, type Ajuste, type AppData, type Player } from './types'
 
 /**
  * LISTA DE PRESENCA POR LINK (so o Play de Todas; script 31).
@@ -97,6 +97,15 @@ export const AVISO_DE_SUPLENTE =
   '*Lista cheia? Coloque o nome mesmo assim:* você entra como suplente, na ordem de chegada, e se alguém sair a vaga é sua automaticamente.'
 export const AVISO_DAS_MENSALISTAS =
   '*Mensalistas não precisam colocar o nome na lista, só abram o link para conferir.* Se o seu nome não estiver, fale com a organização.'
+
+/** A chave Pix da organizacao (`ajustes`, dono 14/12: a Ingryd repassava a chave no grupo toda vez). */
+export const CHAVE_DO_PIX = 'chave_pix'
+export function chavePixDe(ajustes: Ajuste[]): string {
+  const v = ajustes.find((a) => a.id === CHAVE_DO_PIX)?.valor
+  return typeof v === 'string' ? v.trim() : ''
+}
+/** A linha do Pix no fim das duas mensagens; sem chave, a mensagem fica como era. */
+const linhaDoPix = (pix: string) => (pix.trim() ? ['', `💸 *Pix:* ${pix.trim()}`] : [])
 
 // ---------------------------------------------------------------- nome
 
@@ -334,7 +343,7 @@ function cabecalho(lista: Lista, vagas: string, aberta = true): string {
 }
 
 /** A mensagem que a organizadora manda no grupo ao criar a lista. */
-export function mensagemDoLink(lista: Lista, url: string): string {
+export function mensagemDoLink(lista: Lista, url: string, pix = ''): string {
   return [
     cabecalho(lista, plural(lista.vagas, 'vaga')),
     '',
@@ -345,6 +354,7 @@ export function mensagemDoLink(lista: Lista, url: string): string {
     AVISO_DAS_MENSALISTAS,
     '',
     AVISO_DE_SAIDA,
+    ...linhaDoPix(pix),
   ].join('\n')
 }
 
@@ -355,6 +365,7 @@ export function mensagemDeAtualizacao(
   nomeDe: (playerId: string) => string,
   url: string,
   agora: Date,
+  pix = '',
 ): string {
   const { titulares, suplentes } = dividir(lista, nomes)
   const linha = (n: NomeNaLista, i: number) =>
@@ -374,6 +385,7 @@ export function mensagemDeAtualizacao(
     AVISO_DAS_MENSALISTAS,
     '',
     AVISO_DE_SAIDA,
+    ...linhaDoPix(pix),
   ].join('\n')
 }
 
