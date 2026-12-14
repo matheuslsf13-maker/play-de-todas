@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1230">
+<meta name="robots" content="noindex">
+<title>Play de Todas · agora no QuadraFácil</title>
+<meta name="description" content="O Play de Todas mudou de endereço: quadrafacil.net/playdetodas">
+<meta property="og:title" content="Agora estamos no QuadraFácil">
+<meta property="og:description" content="O Play de Todas mudou de endereço: quadrafacil.net/playdetodas">
+<meta property="og:image" content="https://playdetodas.com.br/icon-512.png">
+<link rel="canonical" href="https://quadrafacil.net/playdetodas/">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<!--
+  O Play de Todas mudou para quadrafacil.net/playdetodas (dono, 14/12/2026). O playdetodas.com.br serve so esta
+  pagina, em todo endereco (o deploy copia ela para o 404.html): ela leva o ?lista= e o # para o endereco novo e
+  tira o app antigo do celular. O app continua no repositorio; para voltar, reverter o commit que trocou o deploy.
+  Caminhos ABSOLUTOS (/icon-512.png): o 404.html aparece em qualquer profundidade.
+-->
+<script>
+  // antes de pintar: o tema que ela escolheu no app (mesma chave), senao o do celular
+  (function () {
+    var t
+    try { t = localStorage.getItem('play-de-todas:tema') } catch (e) {}
+    if (t !== 'claro' && t !== 'escuro') t = matchMedia('(prefers-color-scheme: light)').matches ? 'claro' : 'escuro'
+    document.documentElement.setAttribute('data-tema', t)
+    if (t === 'claro') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f6efe6')
+  })()
+</script>
+<style>
+  :root {
+    --fundo: #0e1230;
+    --texto: #fff6ee;
+    --suave: #a79fc4;
+    --rosa: #ff7aa2;
+    --qf: linear-gradient(120deg, #22c58b 0%, #3aa0d4 100%);
+    --no-qf: #04201a;
+    --aurora:
+      radial-gradient(55% 45% at 8% 6%, rgba(255, 92, 138, .30), transparent 70%),
+      radial-gradient(50% 45% at 96% 18%, rgba(139, 92, 240, .30), transparent 70%),
+      radial-gradient(60% 50% at 50% 104%, rgba(34, 197, 139, .22), transparent 70%);
+    --sombra-logo: 0 34px 80px -24px rgba(0, 0, 0, .7);
+    --halo: .62;
+    color-scheme: dark;
+  }
+  :root[data-tema="claro"] {
+    --fundo: #f6efe6;
+    --texto: #1b1f42;
+    --suave: #5d5876;
+    --rosa: #c8175f;
+    /* um tom mais fundo que o verde da marca: texto branco legivel (>= 4,5:1) no comeco do degrade */
+    --qf: linear-gradient(120deg, #0a7f57 0%, #0e6a9a 100%);
+    --no-qf: #ffffff;
+    --aurora:
+      radial-gradient(55% 45% at 8% 6%, rgba(236, 44, 127, .18), transparent 70%),
+      radial-gradient(50% 45% at 96% 18%, rgba(139, 92, 240, .16), transparent 70%),
+      radial-gradient(60% 50% at 50% 104%, rgba(14, 159, 110, .18), transparent 70%);
+    --sombra-logo: 0 30px 70px -26px rgba(60, 30, 70, .45);
+    --halo: .45;
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--fundo); }
+  body {
+    color: var(--texto);
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+  }
+  /* o fundo com as cores das duas marcas, andando devagar (so transform: nao pesa) */
+  body::before {
+    content: ''; position: fixed; inset: -15%; z-index: -1; pointer-events: none;
+    background: var(--aurora);
+    animation: deriva 22s ease-in-out infinite alternate;
+  }
+  @keyframes deriva { to { transform: translate3d(3%, -2%, 0) scale(1.08) rotate(3deg); } }
+
+  .palco {
+    min-height: 100vh; min-height: 100svh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: clamp(22px, 4.5svh, 40px);
+    padding: calc(28px + env(safe-area-inset-top)) 24px calc(28px + env(safe-area-inset-bottom));
+    text-align: center;
+    /* o halo girando passa da tela no celular: sem isto o navegador afastava a pagina para caber tudo */
+    overflow: hidden;
+    transition: opacity .26s ease-in, transform .26s ease-in;
+  }
+  .saindo .palco { opacity: 0; transform: translateY(-8px) scale(.985); }
+
+  /* ---- o logo grande, com o selo do QuadraFacil chegando nele ---- */
+  .selo {
+    position: relative; flex: none;
+    width: min(66vw, 300px, 40svh); aspect-ratio: 1;
+    animation: chegar .9s cubic-bezier(.2, .8, .2, 1) backwards;
+  }
+  .halo {
+    position: absolute; inset: -12%; border-radius: 50%;
+    background: conic-gradient(from 0deg, #ff5c8a, #ffa14a, #8b5cf0, #22c58b, #3aa0d4, #ff5c8a);
+    filter: blur(34px); opacity: var(--halo);
+    animation: girar 18s linear infinite;
+  }
+  .logo {
+    position: relative; display: block; width: 100%; height: 100%;
+    border-radius: 50%; background: #fff;
+    box-shadow: var(--sombra-logo), 0 0 0 6px rgba(255, 255, 255, .10);
+  }
+  .qf {
+    position: absolute; right: 0; bottom: 3%; width: 30%; aspect-ratio: 1;
+    padding: 5px; border-radius: 30%; background: var(--fundo);
+    box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .55);
+    animation: pular .7s cubic-bezier(.3, 1.4, .5, 1) .6s backwards;
+  }
+  .qf svg { display: block; width: 100%; height: 100%; }
+  @keyframes chegar { from { opacity: 0; transform: translateY(14px) scale(.9); filter: blur(6px); } }
+  @keyframes pular { from { opacity: 0; transform: scale(.2) rotate(-25deg); } }
+  @keyframes girar { to { transform: rotate(1turn); } }
+
+  /* ---- o texto ---- */
+  .texto { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 460px; }
+  .a { animation: subir .7s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(.3s + var(--d) * 90ms); }
+  @keyframes subir { from { opacity: 0; transform: translateY(16px); } }
+
+  .sobre {
+    margin: 0 0 10px; color: var(--rosa);
+    font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  }
+  h1 {
+    margin: 0; font-size: clamp(28px, 7.6vw, 46px); font-weight: 800; line-height: 1.05; letter-spacing: -.02em;
+  }
+  .marca {
+    display: block; font-size: 1.32em; letter-spacing: -.035em; padding-bottom: .06em;
+    background: var(--qf); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lead {
+    margin: 14px 0 0; max-width: 32ch; color: var(--suave);
+    font-size: 17px; line-height: 1.45; text-wrap: balance;
+  }
+
+  /* ---- o botao: enche enquanto conta e abre sozinho no fim ---- */
+  .botao {
+    position: relative; overflow: hidden; isolation: isolate;
+    display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 26px;
+    padding: 14px 14px 14px 22px; border-radius: 18px;
+    background: var(--qf); color: var(--no-qf); text-decoration: none; text-align: left;
+    box-shadow: 0 14px 34px -14px rgba(14, 159, 110, .75);
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    transition: transform .16s ease, box-shadow .2s ease;
+  }
+  .botao:active { transform: scale(.98); }
+  .botao:focus-visible { outline: 3px solid var(--texto); outline-offset: 3px; }
+  @media (hover: hover) {
+    .botao:hover { box-shadow: 0 18px 40px -14px rgba(14, 159, 110, .9); }
+    .botao:hover .seta { transform: translateX(3px); }
+  }
+  /* a barrinha embaixo do botao enche ate abrir */
+  .fio {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: -1;
+    background: currentColor; opacity: .4; transform: scaleX(0); transform-origin: left;
+  }
+  .contando .fio { animation: encher var(--tempo, 8s) linear forwards; }
+  @keyframes encher { to { transform: scaleX(1); } }
+  .rotulo { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rotulo strong { font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
+  .rotulo span { font-size: 14px; font-weight: 600; opacity: .9; overflow-wrap: anywhere; }
+  .seta {
+    flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
+    background: rgba(255, 255, 255, .22); transition: transform .2s ease;
+  }
+  .seta svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  .contagem { margin: 14px 0 0; color: var(--suave); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .contagem b { color: var(--texto); }
+
+  .instalado {
+    margin-top: 18px; padding: 14px 16px; border-radius: 16px; text-align: left;
+    background: color-mix(in srgb, var(--texto) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--texto) 12%, transparent);
+    font-size: 15px; line-height: 1.45;
+  }
+  .instalado strong { display: block; margin-bottom: 4px; }
+  .instalado p { margin: 0; color: var(--suave); }
+
+  /* PC: logo a esquerda, texto a direita */
+  @media (min-width: 900px) {
+    .palco { flex-direction: row; gap: clamp(48px, 7vw, 96px); text-align: left; }
+    .selo { width: min(36vw, 400px, 62svh); }
+    .texto { align-items: flex-start; max-width: 500px; }
+    h1 { font-size: 48px; }
+    .lead { font-size: 18px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body::before, .halo, .selo, .qf, .a { animation: none; }
+    .palco { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main class="palco">
+  <div class="selo">
+    <span class="halo" aria-hidden="true"></span>
+    <img class="logo" src="/icon-512.png" width="512" height="512" alt="Play de Todas" fetchpriority="high">
+    <span class="qf" aria-hidden="true">
+      <!-- icone do QuadraFacil (porta/public/icone.svg do repositorio quadrafacil) -->
+      <svg viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#12b47e"/><stop offset="1" stop-color="#0b8a5f"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><g transform="rotate(-12 256 256)" fill="none" stroke="#fff" stroke-width="18" stroke-linejoin="round"><rect x="150" y="96" width="212" height="320" rx="10" fill="#f2d6a2" fill-opacity=".22"/><line x1="132" y1="256" x2="380" y2="256" stroke-width="22"/><line x1="150" y1="176" x2="362" y2="176" stroke-width="10" opacity=".7"/><line x1="150" y1="336" x2="362" y2="336" stroke-width="10" opacity=".7"/></g><circle cx="352" cy="352" r="58" fill="#e8f25c" stroke="#14161c" stroke-width="10"/><path d="M308 322c26 6 52 30 60 76M330 298c4 26 26 52 72 60" fill="none" stroke="#14161c" stroke-width="8" stroke-linecap="round"/></svg>
+    </span>
+  </div>
+
+  <div class="texto">
+    <p class="sobre a" style="--d:0">O Play de Todas mudou de casa</p>
+    <h1 class="a" style="--d:1">Agora estamos no <span class="marca">QuadraFácil</span></h1>
+    <p class="lead a" style="--d:2">Ranking, plays e lista de presença continuam os mesmos. Só mudou o endereço.</p>
+    <a class="botao a" style="--d:3" id="ir" href="https://quadrafacil.net/playdetodas/">
+      <span class="fio" aria-hidden="true"></span>
+      <span class="rotulo"><strong>Abrir no QuadraFácil</strong><span>quadrafacil.net/playdetodas</span></span>
+      <span class="seta" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></span>
+    </a>
+    <p class="contagem a" style="--d:4" id="contagem" hidden>Abrindo sozinho em <b id="s">8</b> s</p>
+    <div class="instalado" id="instalado" hidden>
+      <strong>Você abriu pelo ícone antigo</strong>
+      <p>Toque no botão para abrir o QuadraFácil no navegador. Lá, adicione à tela de início de novo e ative os avisos. Depois pode apagar este ícone.</p>
+    </div>
+  </div>
+</main>
+
+<!-- type="module" DE PROPOSITO: o app antigo aberto no celular confere o index.html da rede ao voltar para a tela
+     e so recarrega quando acha um script module diferente do dele (main.tsx). Sem isso ele ficaria aberto. -->
+<script type="module">
+  // o ?lista=, o # e as duas paginas que existem nos dois enderecos vao junto; o resto cai no app
+  const PAGINAS = { '/apresentacao/': 'apresentacao/', '/como-funciona/': 'como-funciona/' }
+  const caminho = location.pathname.replace(/index\.html$/, '').replace(/([^/])$/, '$1/')
+  const destino = 'https://quadrafacil.net/playdetodas/' + (PAGINAS[caminho] || '') + location.search + location.hash
+  const botao = document.getElementById('ir')
+  botao.href = destino
+
+  // o app antigo sai do aparelho: service worker e arquivos guardados. Os dados do navegador (localStorage) ficam.
+  // Limpa de novo depois: o service worker antigo ainda guarda esta pagina no cache logo depois de entregar ela.
+  const limpar = () => globalThis.caches?.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {})
+  Promise.resolve(navigator.serviceWorker?.getRegistrations())
+    .then((rs) => Promise.all((rs || []).map((r) => r.unregister())))
+    .catch(() => {})
+    .then(limpar)
+    .then(() => setTimeout(limpar, 2000))
+
+  const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+  if (instalado) {
+    // aberto pelo icone antigo: nada de abrir sozinho; o botao abre no navegador, onde da para instalar de novo
+    botao.target = '_blank'
+    botao.rel = 'noopener'
+    document.getElementById('instalado').hidden = false
+  } else {
+    const SEGUNDOS = 8
+    const contagem = document.getElementById('contagem')
+    const s = document.getElementById('s')
+    let falta = SEGUNDOS
+    const sair = () => {
+      clearInterval(relogio)
+      document.documentElement.classList.add('saindo')
+      setTimeout(() => location.replace(destino), matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240)
+    }
+    const relogio = setInterval(() => (--falta > 0 ? (s.textContent = falta) : sair()), 1000)
+    contagem.hidden = false
+    document.documentElement.style.setProperty('--tempo', SEGUNDOS + 's')
+    botao.classList.add('contando')
+    botao.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return
+      e.preventDefault()
+      sair()
+    })
+    // voltou pelo "voltar" do navegador com a pagina guardada: aparece de novo, com o botao
+    addEventListener('pageshow', (e) => { if (e.persisted) document.documentElement.classList.remove('saindo') })
+  }
+</script>
+</body>
+</html>

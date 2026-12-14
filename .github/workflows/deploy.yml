@@ -19,26 +19,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # nada vai ao ar se um teste falhar (auditoria do dinheiro, 11/12/2026)
-      - name: Testes
-        run: npm test
-      - name: Robo do dinheiro (o app no navegador, modo local)
-        run: npm run e2e
-      - name: Build
-        env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-        run: npm run build
-      - name: SPA fallback
+      # O Play de Todas mudou para quadrafacil.net/playdetodas (dono, 14/12/2026): o playdetodas.com.br serve so a
+      # pagina de aviso (public-aviso/), em todo endereco, e o sw.js de saida tira o app antigo do celular. O app
+      # continua no repositorio (os testes seguem rodando nos PRs); para voltar, reverter o commit desta troca.
+      - name: Pagina de aviso
         run: |
+          mkdir dist
+          cp public-aviso/index.html public-aviso/sw.js dist/
           cp dist/index.html dist/404.html
-          # so existe o Play de Todas (dono, 08/11/2026): o Play de Terca e o Play Mista sairam do ar. Os
-          # enderecos antigos levam para a raiz e o sw.js de saida desinstala o app antigo de quem o tinha.
+          cp public/icon-512.png public/icon-192.png public/icon-180.png public/CNAME dist/
+          # o Play de Terca e o Play Mista ja tinham saido do ar (08/11/2026): levam para a raiz, que e o aviso
           cp -r public-fora-do-ar dist/masculino
           cp -r public-fora-do-ar dist/mista
       - uses: actions/configure-pages@v5
