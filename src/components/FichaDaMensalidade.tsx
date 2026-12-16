@@ -205,6 +205,26 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
         const devendo = divida.porMes.filter((d) => d.mes < mes).reduce((t, d) => t + d.falta, 0)
         const { usa, cobrar } = contaDaRenovacao(f, credito, devendo, hoje)
         if (usa <= 0) return null
+        // CHECK-INS FALTANDO NA ANTERIOR (bateria de 13/12): a mesma pergunta do ➕ Pix. Sem ela a renovacao gravava e, no
+        // dia 6, a falta virava divida: ela caia para avulsa com o mes ja pago
+        const pend = pendenteDaAnterior(data, playerId, mes, hoje)
+        const faltaPend = centavos(pend.reduce((t, p) => t + p.falta, 0))
+        const nPend = pend.reduce((t, p) => t + p.checkins, 0)
+        const mesesPend = pend.map((p) => monthLabel(p.mes).split(' ')[0].toLowerCase()).join(' e ')
+        const mesNovo = monthLabel(mes).split(' ')[0].toLowerCase()
+        const renovar = (passar: boolean) => {
+          try {
+            saveAcerto({ id: `renovacao-credito:${playerId}:${mes}`, player_id: playerId, date: hoje, valor: -usa, dinheiro: false, descricao: `usado na mensalidade de ${monthLabel(mes).toLowerCase()}`, created_at: new Date().toISOString() })
+          } catch (e) {
+            return onToast(e instanceof Error ? e.message : 'Não deu para usar o crédito.')
+          }
+          const total = passar ? cobrar : centavos(cobrar + faltaPend)
+          gravar([
+            ...(passar ? pend.map((p) => ({ ...novoItem({ mes: p.mes, tipo: 'abatimento', valor: p.falta, observacao: `falta passada para ${mesNovo}` }), id: idDaFaltaPassada(playerId, p.mes, mes) })) : []),
+            novoItem({ mes, tipo: 'abatimento', valor: usa, observacao: 'crédito usado na renovação' }),
+            ...(total > 0 ? dividirPix(data, playerId, mes, total, hoje, !passar).map((p) => novoItem(p)) : []),
+          ])
+        }
         // so renova quem ainda e mensalista e tem vaga (dono, 07/11): quem ja foi para a fila volta pelo "Topou e pagou"
         const atleta = data.players.find((x) => x.id === playerId)
         if (!atleta || categoriaDe(atleta) !== 'mensalista') {
@@ -215,23 +235,19 @@ export function FichaDaMensalidade({ playerId, mesInicial, onClose, onToast }: {
             💰 Ela tem {formatarReais(credito)} de crédito. Para renovar: {formatarReais(usa)} do crédito
             {cobrar > 0 ? <> + <strong>cobrar {formatarReais(cobrar)} no Pix</strong>{devendo > 0 ? ` (com ${formatarReais(devendo)} da dívida)` : ''}</> : ''}.
             <span className="tiny muted" style={{ display: 'block', marginTop: 4 }}>Se ela não for renovar, não toque: o crédito continua valendo para os avulsos.</span>
-            <button
-              className="btn teal sm block"
-              style={{ marginTop: 8 }}
-              onClick={() => {
-                try {
-                  saveAcerto({ id: `renovacao-credito:${playerId}:${mes}`, player_id: playerId, date: hoje, valor: -usa, dinheiro: false, descricao: `usado na mensalidade de ${monthLabel(mes).toLowerCase()}`, created_at: new Date().toISOString() })
-                } catch (e) {
-                  return onToast(e instanceof Error ? e.message : 'Não deu para usar o crédito.')
-                }
-                gravar([
-                  novoItem({ mes, tipo: 'abatimento', valor: usa, observacao: 'crédito usado na renovação' }),
-                  ...(cobrar > 0 ? dividirPix(data, playerId, mes, cobrar, hoje).map((p) => novoItem(p)) : []),
-                ])
-              }}
-            >
-              {cobrar > 0 ? `Recebi os ${formatarReais(cobrar)} — renovar` : 'Renovar com o crédito'}
+            {pend.length > 0 && (
+              <span className="tiny" style={{ display: 'block', marginTop: 6 }}>
+                ⚠️ Falta {plural(nPend, 'check-in', 'check-ins')} de {mesesPend} ({formatarReais(faltaPend)}). Passar a falta para {mesNovo} (ela fica com {nPend + MENSALIDADE_PADRAO.max_checkins} check-ins e não fica devedora) ou quitar agora?
+              </span>
+            )}
+            <button className="btn teal sm block" style={{ marginTop: 8 }} onClick={() => renovar(true)}>
+              {(cobrar > 0 ? `Recebi os ${formatarReais(cobrar)} — renovar` : 'Renovar com o crédito') + (pend.length > 0 ? ' e passar a falta' : '')}
             </button>
+            {pend.length > 0 && (
+              <button className="btn sm block" style={{ marginTop: 6 }} onClick={() => renovar(false)}>
+                Recebi os {formatarReais(centavos(cobrar + faltaPend))} — quitar {mesesPend} e renovar
+              </button>
+            )}
           </div>
         )
       })()}

@@ -66,17 +66,30 @@ type Edicao = { dia: CheckinDia; modo: CheckinModo; conta: ContaDoCheckin; valor
 const diaCurto = (date: string) => date.slice(8, 10) + '/' + date.slice(5, 7)
 const textoValor = (n: number) => n.toFixed(2).replace('.', ',')
 
-/**
- * 💰 da avulsa na lista (só a organização). Grava pelas mesmas ações da aba
- * Check-ins (fila otimista): dia (se for novo), lançamento e pagamento.
- */
-export default function PagamentoNaLista({ lista, nome, onVincular, semSubstituta: semSubstitutaAntiga = [] }: {
+type PropsDoPagamento = {
   lista: Lista
   nome: NomeNaLista
   onVincular: () => void
   /** Mensalistas que sairam com aviso sem ninguem no lugar (so para quem esta nas confirmadas). */
   semSubstituta?: string[]
-}) {
+}
+
+/**
+ * 💰 da avulsa na lista (só a organização). Quem não paga aqui (mensalista, convidada, isenta) nem monta o 💰: com os
+ * hooks dele, vincular um nome da lista a um cadastro assim mudava o número de hooks da linha e a tela inteira ficava
+ * branca (React #300, bateria de testes de 13/12).
+ */
+export default function PagamentoNaLista(props: PropsDoPagamento) {
+  const { data, canEdit } = useStore()
+  if (!canEdit || LIGA.id !== 'feminino') return null
+  const categoria = tipoNaLista(data, data.players.find((p) => p.id === props.nome.player_id), props.lista)
+  if (categoria === 'mensalista') return <span className="tiny muted" style={{ whiteSpace: 'nowrap' }}>📅 mensalista</span>
+  if (categoria === 'convidada' || categoria === 'isenta') return null
+  return <PagamentoQueCobra {...props} />
+}
+
+/** O 💰 de quem paga o play: grava pelas mesmas ações da aba Check-ins (fila otimista): dia (se for novo), lançamento e pagamento. */
+function PagamentoQueCobra({ lista, nome, onVincular, semSubstituta: semSubstitutaAntiga = [] }: PropsDoPagamento) {
   const { data, repo, canEdit, nameOf, savePlayer, saveCheckinDia, saveCheckin, saveCheckinPagamento, deleteCheckin, deleteCheckinPagamento, saveAcerto, deleteAcerto, deleteItemDaMensalidade } = useStore()
   const gravarNaFicha = useGravarNaFicha()
   // com o script 45 ninguem e marcada no lugar de ninguem: quem paga preenche a vaga sozinha

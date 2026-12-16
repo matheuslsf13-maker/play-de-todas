@@ -63,6 +63,7 @@ import {
   gastaCheckin,
   avisoAoApagarLancamentos,
   checkinJaFeito,
+  checkinsDoBloco,
 } from '../lib/checkins'
 import { mesesDoFiltro, planilhasCompletas, planilhasDasArenas } from '../lib/exportarCheckins'
 import { normalizar } from '../lib/roster'
@@ -971,13 +972,14 @@ function SecaoArenas({ mes, onToast }: { mes: string; onToast: (m: string) => vo
         <div className="stack">
           <div className="grid3">
             {rel.blocos.map((b) => (
-              <StatBox key={b.local?.id ?? 'sem'} k={b.local?.nome ?? 'sem arena'} v={b.linhas.length} />
+              <StatBox key={b.local?.id ?? 'sem'} k={b.local?.nome ?? 'sem arena'} v={checkinsDoBloco(b).length} />
             ))}
           </div>
           {rel.blocos.map((b) => (
             <div key={b.local?.id ?? 'sem'}>
               <div className="tiny" style={{ fontWeight: 800, marginBottom: 4 }}>
-                📍 {b.local?.nome ?? 'Sem arena'} · {plural(b.linhas.length, 'check-in')}
+                📍 {b.local?.nome ?? 'Sem arena'} · {plural(checkinsDoBloco(b).length, 'check-in')}
+                {b.linhas.length > checkinsDoBloco(b).length && ` + ${plural(b.linhas.length - checkinsDoBloco(b).length, 'uso de crédito', 'usos de crédito')}`}
               </div>
               {b.linhas.map((l, i) => (
                 <div key={i} className="tiny muted" style={{ paddingLeft: 6 }}>

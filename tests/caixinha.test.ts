@@ -54,3 +54,16 @@ test('caixinha na mão: devolver mais do que a caixinha tem só libera o que ela
   assert.equal(r.transferido, 0)
   assert.equal(r.saldoAcumulado, 0)
 })
+
+test('caixinha na mão: entrada lançada depois de um gasto do mesmo dia não refaz a divisão dele (bateria de 13/12)', () => {
+  const data = emptyData()
+  data.caixa = [
+    l('receita', '2026-12-01', { categoria: 'extra', tipo: 'entrada', valor: 500 }),
+    l('guardar', '2026-12-02', { valor: 50, transferencia: true, created_at: '2026-12-02T10:00:00Z' }),
+    l('festa', '2026-12-02', { categoria: 'confraternizacao', valor: 80, do_eventos: true, created_at: '2026-12-02T11:00:00Z' }),
+    l('rifa', '2026-12-02', { categoria: 'extra', tipo: 'entrada', valor: 40, do_eventos: true, created_at: '2026-12-02T12:00:00Z' }),
+  ]
+  const [festa] = saidasDosEventos(data)
+  assert.deepEqual([festa.coberto, festa.resto], [50, 30]) // a divisão que a tela mostrou ao lançar
+  assert.equal(resumoDoCaixa(data)[0].eventosAcumulado, 40) // a rifa fica na caixinha
+})

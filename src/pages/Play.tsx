@@ -623,8 +623,8 @@ function ConfirmarExclusao({ session, onClose }: { session: PlaySession; onClose
     }
   }, [repo, session.id])
   const desfazer = useMemo(
-    () => desfazerDoPlay(data, session, lc ? { lista: lc.lista, playerIds: cadastrosDaLista(lc) } : undefined),
-    [data, session, lc],
+    () => desfazerDoPlay(data, session, lc ? { lista: lc.lista, playerIds: cadastrosDaLista(lc) } : undefined, destino === 'manter'),
+    [data, session, lc, destino],
   )
   const financeiro = avisoDoFinanceiro(data, desfazer, false)
   const devolvidos = desfazer.players.filter((p) => p.pago_avulso).length
@@ -705,7 +705,7 @@ function ConfirmarExclusao({ session, onClose }: { session: PlaySession; onClose
               <span className="opcao-marca">{destino === 'manter' ? '●' : '○'}</span>
               <span style={{ minWidth: 0 }}>
                 <strong>Manter a lista</strong>
-                <span className="tiny muted">Volta a ficar aberta para montar de novo, com os {plural(lc.nomes.filter((n) => !n.saiu_em).length, 'nome')}. Se o prazo já passou, reabra com um prazo novo.</span>
+                <span className="tiny muted">Volta a ficar aberta para montar de novo, com os {plural(lc.nomes.filter((n) => !n.saiu_em).length, 'nome')} e os pagamentos lançados pelo 💰. Se o prazo já passou, reabra com um prazo novo.</span>
               </span>
             </button>
             <button className={`opcao ${destino === 'apagar' ? 'on' : ''}`} aria-pressed={destino === 'apagar'} onClick={() => setDestino('apagar')}>

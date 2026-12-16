@@ -632,7 +632,8 @@ masculino e o misto descrevem esse código parado.
   **fez o check-in no app** (`credito_checkin`) → a arena recebeu, a cota do mês é gasta e
   ela fica com 1 check-in de crédito **naquela arena**; no lançamento seguinte "Usar o de
   DD/MM" (`credito_de`) leva conta e arena do crédito e **não gasta cota**. O relatório da
-  arena lista os dois dias ("não veio (vira crédito)" e "crédito do check-in de DD/MM").
+  arena lista os dois dias ("não veio (vira crédito)" e "crédito do check-in de DD/MM"), mas só o primeiro conta como
+  check-in (`checkinsDoBloco`: o uso do crédito não é check-in novo; bateria de 13/12).
   O relatório e a planilha usam o **nome do cadastro**, não o apelido: é o nome que a arena tem.
 - **"⏳ Quem não chegou"** (no card das quadras): quem está na lista mas ainda não
   apareceu é marcada e o app **pula as partidas dela** ao sugerir a próxima — para a
